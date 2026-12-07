@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agents HQ</title>
+<style>
+:root{--bg:#0b0b0d;--panel:#17171c;--gold:#c9a24a;--silver:#c7cbd1;--white:#f5f5f2;--muted:#999;--border:#303036}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);font-family:Arial,sans-serif}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:240px;background:#131317;padding:24px 16px;border-right:1px solid var(--border);flex-shrink:0}
+.logo{font-size:22px;font-weight:800;letter-spacing:1px;color:var(--gold)}
+.sub{font-size:10px;color:var(--muted);margin-top:8px;line-height:1.5}
+.nav{margin-top:30px}
+.nav button{display:block;width:100%;text-align:left;padding:12px;margin:4px 0;background:transparent;border:0;border-radius:8px;color:#ccc;font-size:14px;cursor:pointer}
+.nav button:hover,.nav button.active{background:#30291d;color:var(--gold)}
+.main{flex:1;padding:26px;min-width:0}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+.header h1{font-size:23px;margin:0}
+.status{color:#9fd4a9;background:#17251b;padding:9px 12px;border-radius:20px;font-size:12px;white-space:nowrap}
+.hero{padding:26px;border:1px solid #66512a;border-radius:15px;background:linear-gradient(120deg,#302718,#19191e);margin-bottom:22px}
+.hero h2{margin:0 0 10px;font-size:25px}
+.hero p{color:var(--silver);line-height:1.6;font-size:14px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+.label{color:var(--muted);font-size:12px}
+.number{font-size:28px;color:var(--gold);font-weight:bold;margin-top:10px}
+.section{margin:27px 0 14px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card h3{font-size:15px;margin:0 0 9px}
+.card p{font-size:13px;line-height:1.6;color:#aaa;margin:0}
+.tag{display:inline-block;font-size:11px;color:var(--gold);background:#29251c;padding:5px 9px;border-radius:20px;margin-top:13px}
+.page{display:none}.page.active{display:block}
+.search{width:100%;max-width:350px;padding:12px;background:var(--panel);border:1px solid #444;border-radius:8px;color:white;margin:12px 0}
+.tablebox{overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+table{width:100%;border-collapse:collapse;min-width:450px}
+th,td{padding:13px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+th{color:var(--gold)}td{color:#ccc}
+.note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:18px}
+@media(max-width:760px){.layout{display:block}.sidebar{width:100%;padding:16px;border-right:0;border-bottom:1px solid var(--border)}.nav{display:flex;overflow-x:auto;margin-top:18px;gap:4px}.nav button{white-space:nowrap;width:auto}.main{padding:16px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.header h1{font-size:19px}.hero h2{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<div class="logo">AI AGENTS HQ</div>
+<div class="sub">INDEPENDENT INTELLIGENCE PLATFORM</div>
+<nav class="nav">
+<button class="active" data-page="overview">⌂ Overview</button>
+<button data-page="commander">✦ AI Commander</button>
+<button data-page="agents">◈ Agent Directory</button>
+<button data-page="departments">▦ Departments</button>
+<button data-page="tasks">☷ Tasks</button>
+<button data-page="workflows">⟳ Workflows</button>
+<button data-page="knowledge">▤ Knowledge Base</button>
+<button data-page="monitoring">◉ Monitoring</button>
+<button data-page="reports">▥ Reports</button>
+</nav>
+<p class="note">108 planned agent roles<br>15 departments</p>
+</aside>
+<main class="main">
+<header class="header"><h1 id="pageTitle">Overview</h1><span class="status">● Interface Ready</span></header>
+<section class="page active" id="overview">
+<div class="hero"><h2>Welcome to AI Agents HQ</h2><p>Your independent AI workforce command center. Organize departments, manage agent roles, coordinate tasks and build intelligent workflows from one place.</p></div>
+<div class="stats">
+<div class="card"><div class="label">Agent Roles</div><div class="number">108</div></div>
+<div class="card"><div class="label">Departments</div><div class="number">15</div></div>
+<div class="card"><div class="label">Department Managers</div><div class="number">15</div></div>
+<div class="card"><div class="label">Specialists</div><div class="number">90</div></div>
+</div>
+<h2 class="section">Platform Modules</h2>
+<div class="grid">
+<div class="card"><h3>✦ AI Commander</h3><p>Central command and strategic coordination for the AI workforce.</p><span class="tag">Core Module</span></div>
+<div class="card"><h3>◈ Agent Management</h3><p>Explore and manage the planned 108 agent roles.</p><span class="tag">108 Roles</span></div>
+<div class="card"><h3>☷ Task Management</h3><p>Plan, assign and track work across departments.</p><span class="tag">Planned</span></div>
+<div class="card"><h3>▤ Knowledge & Memory</h3><p>Organize approved project knowledge and shared information.</p><span class="tag">Planned</span></div>
+</div>
+</section>
+<section class="page" id="commander">
+<h2 class="section">AI Commander</h2>
+<div class="card"><h3>Central Intelligence Command</h3><p>The Commander will receive instructions, understand objectives, create plans, coordinate the Chief of Staff and monitor platform progress.</p><span class="tag">Implementation Pending</span></div>
+<h2 class="section">Responsibilities</h2>
+<div class="grid">
+<div class="card"><h3>Strategic Planning</h3><p>Break large objectives into manageable tasks.</p></div>
+<div class="card"><h3>Workforce Coordination</h3><p>Coordinate managers and specialist agents.</p></div>
+<div class="card"><h3>Decision Control</h3><p>Request human approval for sensitive actions.</p></div>
+<div class="card"><h3>Performance Review</h3><p>Review task results and progress.</p></div>
+</div>
+</section>
+<section class="page" id="agents">
+<h2 class="section">Agent Directory</h2>
+<p class="note">108 planned roles: 1 Commander, 1 Chief of Staff, 1 Knowledge Manager, 15 Department Managers and 90 Specialists.</p>
+<input class="search" id="agentSearch" placeholder="Search the listed executive roles..." oninput="filterAgents()">
+<div class="tablebox"><table><thead><tr><th>Agent Role</th><th>Department</th><th>Type</th></tr></thead><tbody id="agentRows">
+<tr><td>AI Commander</td><td>Executive</td><td>Commander</td></tr>
+<tr><td>Chief of Staff</td><td>Executive</td><td>Coordinator</td></tr>
+<tr><td>Knowledge & Memory Manager</td><td>Executive</td><td>Manager</td></tr>
+</tbody></table></div>
+<p class="note">The full 108-role registry is documented in AGENT_REGISTRY.md and AGENT_DIRECTORY.md. This screen is an initial interface, not yet connected to the registry.</p>
+</section>
+<section class="page" id="departments">
+<h2 class="section">15 Departments</h2><div class="grid" id="departmentGrid"></div>
+</section>
+<section class="page" id="tasks">
+<h2 class="section">Task Management</h2><div class="card"><h3>Task Workspace</h3><p>Task creation, assignment, priorities, deadlines, approvals and progress tracking will be connected in a later development phase.</p><span class="tag">Backend Not Connected</span></div>
+</section>
+<section class="page" id="workflows">
+<h2 class="section">Workflow Automation</h2><div class="card"><h3>Automation Builder</h3><p>Build workflows using triggers, tasks, agent assignments, dependencies and approval steps.</p><span class="tag">Planned Module</span></div>
+</section>
+<section class="page" id="knowledge">
+<h2 class="section">Knowledge Base</h2><div class="card"><h3>Shared Knowledge</h3><p>Store approved project documents, technical knowledge, research findings and decisions for authorized agents.</p><span class="tag">Storage Not Connected</span></div>
+</section>
+<section class="page" id="monitoring">
+<h2 class="section">System Monitoring</h2><div class="grid">
+<div class="card"><h3>Platform Status</h3><p>Dashboard interface loaded successfully.</p><span class="tag">Demo Interface</span></div>
+<div class="card"><h3>Agent Health</h3><p>Live agent execution monitoring is not connected yet.</p><span class="tag">Pending</span></div>
+</div></section>
+<section class="page" id="reports">
+<h2 class="section">Reports & Analytics</h2><div class="card"><h3>Performance Reports</h3><p>Future reports will track tasks, agent performance, department activity, usage and platform reliability.</p><span class="tag">Planned Module</span></div>
+</section>
+</main>
+</div>
+<script>
+const departments=["Research & Strategy","Product & Project","Engineering","AI & Data","Design & UX","Content & Communication","Marketing & Growth","Sales & Partnerships","Customer Success & Support","Finance & Accounting","HR & Talent","Legal & Compliance","Security & Risk","Operations & Automation","Quality Assurance & Analytics"];
+const grid=document.getElementById("departmentGrid");
+departments.forEach((name,i)=>{const card=document.createElement("div");card.className="card";const heading=document.createElement("h3");heading.textContent=(i+1)+". "+name;const desc=document.createElement("p");desc.textContent="One department manager and six specialist roles.";const tag=document.createElement("span");tag.className="tag";tag.textContent="7 Roles";card.append(heading,desc,tag);grid.appendChild(card)});
+document.querySelectorAll(".nav button").forEach(button=>{button.addEventListener("click",()=>{document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));button.classList.add("active");document.getElementById(button.dataset.page).classList.add("active");document.getElementById("pageTitle").textContent=button.textContent.trim()})});
+function filterAgents(){const query=document.getElementById("agentSearch").value.toLowerCase();document.querySelectorAll("#agentRows tr").forEach(row=>{row.style.display=row.textContent.toLowerCase().includes(query)?"":"none"})}
+</script>
+</body>
+</html>
