@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import AuditEvent, Owner, OwnerSession, OwnerApproval, PermissionGrant
+from app.models import AuditEvent, Owner, OwnerSession, OwnerApproval, PermissionGrant, LoginAttempt
 from app.permission_engine import SENSITIVE_ACTIONS
 from app.security import (
     create_session_token,
@@ -152,13 +152,46 @@ def bootstrap_owner(
 def login(
     payload: LoginInput,
     response: Response,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    owner = db.scalar(select(Owner).where(Owner.email == str(payload.email).lower()))
+    email = str(payload.email).lower()
+    client_ip = request.client.host if request.client else "unknown"
+    attempt_key = hashlib.sha256(f"{email}|{client_ip}".encode("utf-8")).hexdigest()
+    now = datetime.utcnow()
+    attempt = db.get(LoginAttempt, attempt_key)
+    if attempt and attempt.blocked_until and attempt.blocked_until > now:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed login attempts. Try again after the temporary lockout.",
+            headers={"Retry-After": str(max(1, int((attempt.blocked_until - now).total_seconds())))},
+        )
+    if attempt and now - attempt.window_started_at > timedelta(minutes=15):
+        attempt.attempts = 0
+        attempt.window_started_at = now
+        attempt.blocked_until = None
+
+    owner = db.scalar(select(Owner).where(Owner.email == email))
     if not owner or not verify_password(payload.password, owner.password_hash):
+        if attempt is None:
+            attempt = LoginAttempt(key_hash=attempt_key, attempts=0, window_started_at=now)
+            db.add(attempt)
+        attempt.attempts += 1
+        attempt.updated_at = now
+        if attempt.attempts >= 5:
+            attempt.blocked_until = now + timedelta(minutes=15)
         _audit(db, "login_failed", "Invalid owner login attempt")
         db.commit()
+        if attempt.blocked_until and attempt.blocked_until > now:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many failed login attempts. Try again after the temporary lockout.",
+                headers={"Retry-After": "900"},
+            )
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    if attempt is not None:
+        db.delete(attempt)
     _issue_session(db, response, owner)
     _audit(db, "login_succeeded", "Owner authenticated")
     db.commit()
