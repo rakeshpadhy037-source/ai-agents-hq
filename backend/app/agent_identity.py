@@ -36,6 +36,8 @@ def issue_agent_credential(
         raise ValueError("Agent role is not registered")
     if role.status in {"paused", "retired", "active"}:
         raise ValueError("Role must be planned, configured, or testing to provision")
+    # Provisioning is credential rotation: invalidate every prior key first.
+    revoke_agent_credentials(db, agent_id=agent_id)
     raw = "aihq_agent_" + secrets.token_urlsafe(48)
     db.add(AgentCredential(
         agent_id=agent_id,
