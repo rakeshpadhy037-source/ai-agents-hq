@@ -95,3 +95,21 @@ def test_agent_endpoints_reject_missing_invalid_and_replayed_claims(client):
     empty = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
     assert empty.status_code == 200
     assert empty.json()["task"] is None
+
+
+def test_owner_can_cancel_pending_task_and_agent_cannot_claim_it(client):
+    token = provision_agent(client)
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "COS-001", "title": "Cancelled task", "input_text": "Do not run this."
+    })
+    assert created.status_code == 201
+    task_id = created.json()["task_id"]
+    cancelled = client.post(f"/api/v1/tasks/{task_id}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    claim = client.post(
+        "/api/v1/agent-runtime/tasks/claim",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert claim.status_code == 200
+    assert claim.json()["task"] is None
