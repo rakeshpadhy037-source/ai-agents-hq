@@ -282,6 +282,38 @@ def create_owner_approval(
             "expires_in_minutes": str(payload.expires_in_minutes)}
 
 
+@app.get(f"{settings.api_prefix}/permissions/grants", tags=["owner-permissions"])
+def list_permission_grants(
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    rows = db.scalars(select(PermissionGrant).order_by(PermissionGrant.created_at.desc()).limit(200)).all()
+    return {"total": len(rows), "grants": [
+        {"grant_id": row.id, "actor_type": row.actor_type, "actor_id": row.actor_id,
+         "action": row.action, "resource": row.resource,
+         "created_at": row.created_at.isoformat(),
+         "revoked_at": row.revoked_at.isoformat() if row.revoked_at else None}
+        for row in rows
+    ]}
+
+
+@app.get(f"{settings.api_prefix}/permissions/approvals", tags=["owner-permissions"])
+def list_owner_approvals(
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    now = datetime.utcnow()
+    rows = db.scalars(select(OwnerApproval).order_by(OwnerApproval.created_at.desc()).limit(200)).all()
+    return {"total": len(rows), "approvals": [
+        {"approval_id": row.id, "actor_type": row.actor_type, "actor_id": row.actor_id,
+         "action": row.action, "resource": row.resource,
+         "created_at": row.created_at.isoformat(), "expires_at": row.expires_at.isoformat(),
+         "consumed_at": row.consumed_at.isoformat() if row.consumed_at else None,
+         "status": "consumed" if row.consumed_at else ("expired" if row.expires_at <= now else "available")}
+        for row in rows
+    ]}
+
+
 # Registry routes are imported after auth dependencies are defined to avoid
 # accepting caller-supplied owner or agent identities.
 from app.registry import router as registry_router
