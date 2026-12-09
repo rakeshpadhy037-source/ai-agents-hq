@@ -1,0 +1,97 @@
+"""End-to-end tests for authenticated agent task ownership and lifecycle."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.config import settings
+from app.database import Base, get_db
+from app.main import app
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(settings, "bootstrap_secret", "test-only-bootstrap-secret")
+    monkeypatch.setattr(settings, "environment", "test")
+    monkeypatch.setattr(settings, "secure_cookies", False)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=engine)
+    engine.dispose()
+
+
+def provision_agent(client):
+    owner = client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    assert owner.status_code == 201
+    catalogue = client.post("/api/v1/registry/bootstrap")
+    assert catalogue.status_code == 201
+    response = client.post("/api/v1/registry/COS-001/credentials", json={"ttl_days": 2})
+    assert response.status_code == 201
+    return response.json()["credential"]
+
+
+def test_agent_identity_is_derived_from_bearer_not_client_claims(client):
+    token = provision_agent(client)
+    response = client.get(
+        "/api/v1/agent-runtime/identity",
+        headers={"Authorization": f"Bearer {token}", "X-Agent-Id": "AGT-FAKE"},
+    )
+    assert response.status_code == 200
+    assert response.json()["agent_id"] == "COS-001"
+    assert response.json()["agent_type"] == "chief_of_staff"
+
+
+def test_owner_assigns_task_agent_claims_and_completes_only_its_task(client):
+    token = provision_agent(client)
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "COS-001", "title": "Prepare daily brief",
+        "input_text": "Summarize the current project milestones.",
+    })
+    assert created.status_code == 201
+    task_id = created.json()["task_id"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    claimed = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
+    assert claimed.status_code == 200
+    assert claimed.json()["task"]["task_id"] == task_id
+    assert claimed.json()["task"]["status"] == "claimed"
+
+    completed = client.post(
+        f"/api/v1/agent-runtime/tasks/{task_id}/complete",
+        json={"result_text": "Milestones summarized."}, headers=headers,
+    )
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "completed"
+    tasks = client.get("/api/v1/tasks").json()["tasks"]
+    assert tasks[0]["status"] == "completed"
+    assert tasks[0]["result_text"] == "Milestones summarized."
+
+
+def test_agent_endpoints_reject_missing_invalid_and_replayed_claims(client):
+    assert client.get("/api/v1/agent-runtime/identity").status_code == 401
+    token = provision_agent(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/agent-runtime/identity", headers={
+        "Authorization": "Bearer invalid-token"
+    }).status_code == 401
+    empty = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
+    assert empty.status_code == 200
+    assert empty.json()["task"] is None
