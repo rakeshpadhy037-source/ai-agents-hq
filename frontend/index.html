@@ -144,6 +144,11 @@ function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,(ch)=>({"
 function toast(message){const el=byId("toast");el.textContent=message;el.classList.remove("hidden");setTimeout(()=>el.classList.add("hidden"),3200);}
 async function api(path,options={}){
  const headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
+ const method=(options.method||"GET").toUpperCase();
+ if(!["GET","HEAD","OPTIONS"].includes(method)){
+  const csrf=getCookie("aihq_csrf");
+  if(csrf)headers["X-CSRF-Token"]=csrf;
+ }
  const response=await fetch(API+path,Object.assign({credentials:"same-origin"},options,{headers}));
  let data={};try{data=await response.json();}catch(_){}
  if(!response.ok)throw new Error(data.detail||("Request failed ("+response.status+")"));
