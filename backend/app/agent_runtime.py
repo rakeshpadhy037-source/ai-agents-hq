@@ -75,6 +75,7 @@ def list_tasks(
     rows = db.scalars(select(AgentTask).order_by(AgentTask.created_at.desc()).limit(200)).all()
     return {"total": len(rows), "tasks": [
         {"task_id": row.id, "title": row.title, "agent_id": row.assigned_agent_id,
+         "parent_task_id": row.parent_task_id, "created_by_agent_id": row.created_by_agent_id,
          "status": row.status, "result_text": row.result_text,
          "failure_reason": row.failure_reason, "created_at": row.created_at.isoformat(),
          "claimed_at": row.claimed_at.isoformat() if row.claimed_at else None,
