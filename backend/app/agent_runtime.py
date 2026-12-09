@@ -141,9 +141,31 @@ def cancel_task(
     if changed.rowcount != 1:
         db.rollback()
         raise HTTPException(status_code=409, detail="Only pending or claimed tasks can be cancelled")
-    db.add(AuditEvent(action="agent_task_cancelled", detail=f"Owner {owner.id} cancelled task {task_id}"))
+
+    # Owner cancellation cascades through the task tree so no delegated child
+    # remains claimable after its parent has been stopped.
+    frontier = [task_id]
+    cancelled_descendants = 0
+    while frontier:
+        child_ids = db.scalars(select(AgentTask.id).where(
+            AgentTask.parent_task_id.in_(frontier)
+        )).all()
+        if not child_ids:
+            break
+        child_update = db.execute(update(AgentTask).where(
+            AgentTask.id.in_(child_ids),
+            AgentTask.status.in_({"pending", "claimed"}),
+        ).values(status="cancelled", completed_at=now))
+        cancelled_descendants += max(child_update.rowcount, 0)
+        frontier = child_ids
+
+    db.add(AuditEvent(
+        action="agent_task_cancelled",
+        detail=f"Owner {owner.id} cancelled task {task_id} and {cancelled_descendants} pending/claimed descendants",
+    ))
     db.commit()
-    return {"task_id": task_id, "status": "cancelled"}
+    return {"task_id": task_id, "status": "cancelled",
+            "cancelled_descendants": cancelled_descendants}
 
 
 @router.get("/agent-runtime/identity")
