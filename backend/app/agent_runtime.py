@@ -44,6 +44,43 @@ class TaskFailInput(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+@router.get("/monitoring/summary")
+def monitoring_summary(
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    agent_rows = db.execute(
+        select(AgentRegistry.status, func.count()).group_by(AgentRegistry.status)
+    ).all()
+    task_rows = db.execute(
+        select(AgentTask.status, func.count()).group_by(AgentTask.status)
+    ).all()
+    since = datetime.utcnow() - __import__("datetime").timedelta(hours=24)
+    recent_events = db.scalar(select(func.count()).select_from(AuditEvent).where(
+        AuditEvent.created_at >= since
+    )) or 0
+    return {
+        "agent_status": {status: count for status, count in agent_rows},
+        "task_status": {status: count for status, count in task_rows},
+        "audit_events_last_24h": recent_events,
+    }
+
+
+@router.get("/audit-events")
+def list_audit_events(
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+    limit: int = 100,
+) -> dict[str, object]:
+    safe_limit = max(1, min(limit, 200))
+    rows = db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(safe_limit)).all()
+    return {"total": len(rows), "events": [
+        {"id": row.id, "action": row.action, "detail": row.detail,
+         "created_at": row.created_at.isoformat()}
+        for row in rows
+    ]}
+
+
 @router.post("/tasks", status_code=201)
 def create_task(
     payload: TaskCreateInput,
