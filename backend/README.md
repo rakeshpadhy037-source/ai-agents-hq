@@ -77,3 +77,8 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - GET /api/v1/monitoring/summary returns role and task counts plus the number of audit events in the last 24 hours.
 - GET /api/v1/audit-events?limit=100 returns the most recent owner-visible audit events (limit capped at 200).
 - Both endpoints require an authenticated owner session; the web console displays the recent audit feed.
+
+
+## Permission inventory
+- GET /api/v1/permissions/grants and GET /api/v1/permissions/approvals list the latest owner-visible grant and approval records (up to 200 each).
+- The web console can create/revoke exact permission grants and issue short-lived, one-time approvals for sensitive actions. The existence of a grant or approval does not enable external execution; the gateway still blocks external effects.
