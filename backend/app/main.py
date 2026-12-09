@@ -278,3 +278,9 @@ def create_owner_approval(
     db.commit()
     return {"approval_id": approval_id, "status": "approved",
             "expires_in_minutes": str(payload.expires_in_minutes)}
+
+
+# Registry routes are imported after auth dependencies are defined to avoid
+# accepting caller-supplied owner or agent identities.
+from app.registry import router as registry_router
+app.include_router(registry_router)
