@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AgentRegistry, KnowledgeRecord, Owner, OwnerSession\nfrom app.agent_identity import issue_agent_credential, revoke_agent_credentials
+from app.models import AgentRegistry, KnowledgeRecord, Owner, OwnerSession
+from app.agent_identity import issue_agent_credential, revoke_agent_credentials
 from app.main import _audit, _current_session
 from app.agent_catalog import AGENT_CATALOGUE
 
