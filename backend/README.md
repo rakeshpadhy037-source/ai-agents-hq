@@ -57,3 +57,11 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - A claimed agent can delegate child tasks only to roles whose registry reports_to points to that agent. Parent tasks cannot be completed while delegated work remains unresolved; owner-cancelled children count as resolved.
 - Task creation, claim, completion, and failure are audit logged. Credentials must be provisioned by the owner and the role must not be paused or retired.
 - This is a task transport and lifecycle API, not an autonomous reasoning engine. A separately configured model provider, worker process, retry/lease policy, monitoring, and deployment are still required. No paid model API is called by this code.
+
+
+## Optional text-only worker (provider disabled by default)
+- Run one task: `python -m app.worker --once`; run a polling worker: `python -m app.worker`.
+- Configure AIHQ_AGENT_CREDENTIAL for one provisioned role and AIHQ_EXPECTED_AGENT_ID to guard against credential mix-ups.
+- The worker refuses to start unless AI_PROVIDER_ENABLED=true and AI_API_BASE_URL, AI_API_KEY, and AI_MODEL are all set. Keep it disabled until the owner explicitly approves provider usage and any associated charges.
+- The worker sends only text prompts to an OpenAI-compatible chat-completions endpoint. It has no tools and cannot perform external actions. Task content is treated as untrusted input.
+- This is an opt-in worker process, not an always-on hosted service. The owner must arrange hosting, secrets management, budgets, monitoring, and scaling before use.
