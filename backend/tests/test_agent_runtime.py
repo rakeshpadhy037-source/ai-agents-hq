@@ -164,3 +164,19 @@ def test_commander_delegates_to_direct_report_and_waits_for_child_result(client)
         json={"result_text": "Platform review coordinated."}, headers=commander_headers,
     )
     assert parent_done.status_code == 200
+
+
+def test_owner_monitoring_and_audit_endpoints_are_protected_and_count_events(client):
+    assert client.get("/api/v1/monitoring/summary").status_code == 401
+    provision_agent(client)
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "COS-001", "title": "Monitoring test", "input_text": "Test task."
+    })
+    assert created.status_code == 201
+    summary = client.get("/api/v1/monitoring/summary")
+    assert summary.status_code == 200
+    assert summary.json()["agent_status"]["configured"] == 1
+    assert summary.json()["task_status"]["pending"] == 1
+    events = client.get("/api/v1/audit-events?limit=20")
+    assert events.status_code == 200
+    assert events.json()["total"] > 0
