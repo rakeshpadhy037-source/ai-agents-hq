@@ -58,3 +58,7 @@ Agent activation pending.
 ## Canonical catalogue implementation
 The backend catalogue now materializes all 108 role IDs and validates the exact composition. Fifteen departments each have one manager and six specialist roles. Department names and role definitions are maintained in `backend/app/agent_catalog.py`.
 The database registry stores lifecycle status and version metadata. All entries begin as `planned`; activation is intentionally blocked until trusted runtime identity, tool registration, and execution controls are integrated.
+
+
+## Trusted identity implementation status
+Owner-only credential provisioning and revocation are implemented. Credentials are displayed once, stored only as SHA-256 digests, expire within 1–90 days, and resolve identity from the registry rather than caller-supplied actor IDs. Roles remain configured/planned until runtime activation is separately approved and integrated.
