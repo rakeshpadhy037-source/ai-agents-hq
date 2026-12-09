@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.agent_identity import AgentPrincipal, authenticate_agent_credential
@@ -114,6 +114,37 @@ def agent_identity(principal: AgentPrincipal = Depends(require_agent)) -> dict[s
             "department": principal.department}
 
 
+@router.post("/agent-runtime/tasks/{parent_task_id}/delegate", status_code=201)
+def delegate_task(
+    parent_task_id: str,
+    payload: TaskCreateInput,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    parent = db.get(AgentTask, parent_task_id)
+    if parent is None or parent.assigned_agent_id != principal.agent_id:
+        raise HTTPException(status_code=404, detail="Parent task not found for this agent")
+    if parent.status != "claimed":
+        raise HTTPException(status_code=409, detail="Agent must claim the parent task before delegating")
+    target = db.get(AgentRegistry, payload.agent_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Target agent role not found")
+    if target.reports_to != principal.agent_id:
+        raise HTTPException(status_code=403, detail="Tasks may only be delegated to direct reports")
+    if target.status not in {"configured", "testing", "active"}:
+        raise HTTPException(status_code=409, detail="Target agent must have a provisioned credential and be enabled")
+    child = AgentTask(
+        id=str(uuid4()), title=payload.title, input_text=payload.input_text,
+        assigned_agent_id=target.agent_id, parent_task_id=parent.id,
+        created_by_agent_id=principal.agent_id,
+        created_by_owner_id=parent.created_by_owner_id, status="pending",
+    )
+    db.add(child)
+    db.add(AuditEvent(action="agent_task_delegated", detail=f"{principal.agent_id} delegated task {child.id} to {target.agent_id} under {parent.id}"))
+    db.commit()
+    return {"task_id": child.id, "parent_task_id": parent.id, "status": child.status}
+
+
 @router.post("/agent-runtime/tasks/claim")
 def claim_task(
     principal: AgentPrincipal = Depends(require_agent),
@@ -148,6 +179,12 @@ def complete_task(
     task = db.get(AgentTask, task_id)
     if task is None or task.assigned_agent_id != principal.agent_id:
         raise HTTPException(status_code=404, detail="Task not found for this agent")
+    open_children = db.scalar(select(func.count()).select_from(AgentTask).where(
+        AgentTask.parent_task_id == task_id,
+        AgentTask.status != "completed",
+    )) or 0
+    if open_children:
+        raise HTTPException(status_code=409, detail="Complete or resolve all delegated tasks before completing the parent")
     now = datetime.utcnow()
     changed = db.execute(update(AgentTask).where(
         AgentTask.id == task_id,
