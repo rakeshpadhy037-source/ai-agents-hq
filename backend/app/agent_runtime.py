@@ -182,7 +182,7 @@ def complete_task(
         raise HTTPException(status_code=404, detail="Task not found for this agent")
     open_children = db.scalar(select(func.count()).select_from(AgentTask).where(
         AgentTask.parent_task_id == task_id,
-        AgentTask.status != "completed",
+        AgentTask.status.notin_({"completed", "cancelled"}),
     )) or 0
     if open_children:
         raise HTTPException(status_code=409, detail="Complete or resolve all delegated tasks before completing the parent")
