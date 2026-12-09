@@ -45,4 +45,13 @@ The owner-only registry API can provision a one-time-display credential for a re
 - `POST /api/v1/registry/{agent_id}/credentials` with `{"ttl_days":30}`
 - `DELETE /api/v1/registry/{agent_id}/credentials` revokes all credentials for that role.
 
-Only credential hashes are stored. The internal `authenticate_agent_credential` helper resolves a trusted principal from the server-side registry. Provisioning marks a role `configured`, not active. Full runtime middleware and gateway binding remain a subsequent integration task; external side effects remain blocked.
+Only credential hashes are stored. The internal `authenticate_agent_credential` helper resolves a trusted principal from the server-side registry. Provisioning marks a role `configured`, not active. Bearer-authenticated runtime identity and an owner-assigned task queue are now available. The runtime is not yet connected to an AI model provider or the local-action gateway; external side effects remain blocked.
+
+
+## Authenticated agent task queue
+- Owner-only POST /api/v1/tasks assigns a bounded text task to a configured role; GET /api/v1/tasks lists task status and results.
+- Agent runtime authenticates with Authorization: Bearer <one-time-provisioned-agent-credential>. GET /api/v1/agent-runtime/identity returns server-derived identity; client-supplied agent IDs are ignored.
+- POST /api/v1/agent-runtime/tasks/claim atomically claims the next pending task assigned to that agent.
+- POST /api/v1/agent-runtime/tasks/{task_id}/complete and /fail allow only the assigned authenticated agent to finalize a claimed task. State transitions use conditional database updates to prevent duplicate finalization.
+- Task creation, claim, completion, and failure are audit logged. Credentials must be provisioned by the owner and the role must not be paused or retired.
+- This is a task transport and lifecycle API, not an autonomous reasoning engine. A separately configured model provider, worker process, retry/lease policy, monitoring, and deployment are still required. No paid model API is called by this code.
