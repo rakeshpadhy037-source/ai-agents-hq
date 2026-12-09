@@ -26,6 +26,7 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 - SQLite is for local development. Configure managed PostgreSQL and versioned migrations before production.
 - Add distributed login throttling, email-based recovery/verification, security headers, origin/CSRF policy review, and comprehensive automated tests before exposure to the public internet.
 - Permission checks are default-deny and require exact actor/action/resource grants. Sensitive actions additionally require a short-lived, single-use owner approval.
-- Owner-only endpoints manage grants and approvals. Agent/runtime code must call `app.permission_engine.authorize_action(...)` immediately before executing any action.
-- The future agent tool runner and external integrations are not yet wired to the permission service. Do not enable agent execution of sensitive actions until that integration is complete and tested.
+- Owner-only endpoints manage grants and approvals. The internal `app.agent_gateway.execute_local_action(...)` function checks authorization before calling a local-only handler.
+- Authorization, single-use approval consumption, and local handler effects share the caller-owned database transaction; failed local handlers roll back approval consumption.
+- External side effects and integrations are blocked by the gateway. A trusted agent runtime, authenticated agent identity, tool registry, and independently tested external-action workflow are still required before real agents can execute tools.
 - Never commit `.env`, passwords, tokens, or production database credentials.
