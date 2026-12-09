@@ -66,6 +66,7 @@ a{color:var(--accent)}.hidden{display:none!important}
    <div class="grid2">
     <div class="card"><h3>Platform structure</h3><p class="muted">1 Commander · 1 Chief of Staff · 1 Knowledge & Memory Manager · 15 Department Managers · 90 Specialists.</p><p class="muted">15 departments, seven roles each including the department manager.</p></div>
     <div class="card"><h3>Execution boundary</h3><p class="muted">Agents can process assigned text tasks through the opt-in worker. External actions such as publishing, messaging, payments and deployment remain blocked.</p><span class="status configured">Owner controlled</span></div>
+    <div class="card"><h3>Operational snapshot</h3><p class="muted" id="monitorSummary">Waiting for monitoring data.</p></div>
    </div>
    <p class="footer-note">A configured role is not necessarily running. A worker needs hosting and an explicitly enabled model provider.</p>
   </section>
@@ -118,7 +119,7 @@ a{color:var(--accent)}.hidden{display:none!important}
 <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal"><div class="page-head"><h2 id="modalTitle">Agent credential</h2><button id="closeModal">Close</button></div><p class="muted">This secret is shown once. Copy it now and store it securely. Do not paste it into chats or commit it to GitHub.</p><div id="modalBody" class="secret"></div><div class="form-actions"><button id="copySecret" class="primary">Copy credential</button></div></div></div>
 <script>
 const API="/api/v1";
-let owner=null, agents=[], tasks=[], knowledge=[], auditEvents=[], currentSecret="";
+let owner=null, agents=[], tasks=[], knowledge=[], auditEvents=[], monitoring={}, currentSecret="";
 const byId=(id)=>document.getElementById(id);
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,(ch)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function toast(message){const el=byId("toast");el.textContent=message;el.classList.remove("hidden");setTimeout(()=>el.classList.add("hidden"),3200);}
@@ -142,7 +143,7 @@ async function refreshAll(){
   const [registry,taskData,knowledgeData,monitorData,auditData,health]=await Promise.all([
    api("/registry"),api("/tasks"),api("/knowledge"),api("/monitoring/summary"),api("/audit-events?limit=100"),fetch("/health",{credentials:"same-origin"}).then(r=>r.json())
   ]);
-  agents=registry.agents||[];tasks=taskData.tasks||[];knowledge=knowledgeData.records||[];auditEvents=auditData.events||[];
+  agents=registry.agents||[];tasks=taskData.tasks||[];knowledge=knowledgeData.records||[];auditEvents=auditData.events||[];monitoring=monitorData||{};
   byId("connection").textContent=health.status==="ok"?"Backend connected":"Backend unavailable";
   renderOverview();renderAgents();renderTasks();renderKnowledge();renderAudit();
  }catch(error){byId("connection").textContent="Backend error";toast(error.message);}
@@ -152,6 +153,9 @@ function renderOverview(){
  byId("statConfigured").textContent=agents.filter(a=>["configured","testing","active"].includes(a.status)).length;
  byId("statOpen").textContent=tasks.filter(t=>["pending","claimed"].includes(t.status)).length;
  byId("statCompleted").textContent=tasks.filter(t=>t.status==="completed").length;
+ const agentCounts=Object.entries(monitoring.agent_status||{}).map(([k,v])=>k+": "+v).join(" · ")||"No registry counts";
+ const taskCounts=Object.entries(monitoring.task_status||{}).map(([k,v])=>k+": "+v).join(" · ")||"No task counts";
+ byId("monitorSummary").textContent=agentCounts+" | "+taskCounts+" | "+(monitoring.audit_events_last_24h||0)+" audit events in 24h";
 }
 function renderAgents(){
  const query=byId("agentSearch").value.toLowerCase(),status=byId("agentStatus").value;
