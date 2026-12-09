@@ -16,50 +16,67 @@ Total: 108 AI Agent roles.
 1. AI Command Center
 2. Agent Management
 3. Department Management
-4. Task Assignment
+4. Task Assignment and Delegation
 5. Agent Communication
 6. Shared Knowledge Base
 7. Memory Management
 8. Workflow Automation
-9. Performance Monitoring
+9. Performance Monitoring and Audit
 10. Admin Dashboard
 11. Security and Permissions
 12. Reports and Analytics
 
 ## Development Principles
-- Mobile-friendly development.
-- Android phone compatible workflow.
-- Prefer free and open-source tools.
-- No unnecessary paid services.
-- Modular and scalable architecture.
+- Mobile-friendly development and Android-browser compatibility.
+- Prefer free and open-source tools; no paid provider calls without owner approval.
+- Modular, testable and scalable architecture.
 - Human approval for sensitive actions.
-- Secure API key management.
+- Secure API key and credential management.
 - Test every feature before release.
+- Preserve the canonical 108-role structure.
 
-## Development Roadmap
-Phase 1: Project Foundation and AI Commander.
-Phase 2: Chief of Staff and Knowledge Manager.
-Phase 3: 15 Department Managers.
-Phase 4: 90 Specialist Agents.
-Phase 5: Agent Collaboration and Automation.
-Phase 6: Testing, Security and Monitoring.
-Phase 7: Deployment and Launch.
+## Seven-Phase Roadmap
+1. Project foundation and AI Commander.
+2. Chief of Staff and Knowledge Manager.
+3. 15 Department Managers.
+4. 90 Specialist Agents.
+5. Agent collaboration and automation.
+6. Testing, security and monitoring.
+7. Deployment and launch.
+
+## Verified implementation status
+
+### Phase 1 — Foundation (substantial foundation implemented; production gates remain)
+- FastAPI backend, owner bootstrap/login, Argon2 password hashing, opaque database sessions, logout/revocation, CSRF checks on owner mutations, database-backed login lockout, baseline security response headers.
+- Exact permission grants, time-limited single-use owner approvals, audit logging and a local-only execution gateway. External side effects remain blocked.
+- Responsive owner console served from FastAPI on the same origin.
+- Owner controls for registry, one-time agent credentials, task assignment/cancellation, knowledge, permissions, approvals and audit review.
+
+### Phase 2 — Chief of Staff and Knowledge Manager (role/data groundwork implemented)
+- Canonical catalogue contains exactly 108 roles, including the Chief of Staff and Knowledge & Memory Manager.
+- Owner-controlled registry bootstrap and governed knowledge records exist.
+- Autonomous executive reasoning, semantic retrieval, embeddings and automated memory extraction are not implemented yet.
+
+### Phases 3–4 — Department Managers and Specialists (catalogue only)
+- All 15 department manager and 90 specialist role definitions exist in the canonical catalogue.
+- Per-role autonomous prompts, configured credentials, model workers and performance evaluation are not complete for all roles.
+
+### Phase 5 — Collaboration (task transport and hierarchy groundwork implemented)
+- Authenticated agents can claim assigned tasks, submit results and delegate to direct reports in the canonical hierarchy.
+- Parent completion waits for unresolved child work. Owner cancellation cascades through pending/claimed descendants.
+- A text-only opt-in worker exists. It is disabled by default and has no external tools.
+- A full workflow scheduler, event bus, retries/leases, automated Commander planning and always-on workers remain outstanding.
+
+### Phase 6 — Testing and Security (ongoing)
+- Latest verified backend CI run: 44 tests passed.
+- Security controls are tested, but independent security review, database migrations, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
+
+### Phase 7 — Deployment and Launch (not started)
+- No production deployment, paid provider activation, public launch or merge to main has been performed.
+- Development continues on `phase-1-foundation`; main remains unchanged.
 
 ## Important Rules
-- Preserve all 108 agent roles.
 - Do not remove features without approval.
-- Document all project decisions.
-- Verify free-tier limits before selecting services.
-- Never expose API keys or secrets in public code.
-- Build and test incrementally.
-
-## Initial Status
-Project repository created.
-Development environment: To be finalized.
-First milestone: Build the project foundation and AI Commander.
-
-
-## Delivery tracking
-- Phase 1 foundation: owner authentication, session lifecycle, audit events, default-deny permission grants, short-lived owner approvals, and local-only execution gateway implemented with passing CI tests.
-- Phase 2 foundation: canonical 108-role catalogue, owner-controlled registry materialization, and owner-governed knowledge records implemented. Chief of Staff and Knowledge Manager are role definitions only; their autonomous runtimes and semantic memory are not yet implemented.
-- Phases 3–7 remain planned and will be delivered incrementally on the dedicated development branch. No production deployment or external autonomous actions are enabled.
+- Document decisions and verify service limits before choosing infrastructure.
+- Never commit passwords, tokens, API keys or production secrets.
+- Never enable paid services, publish externally, deploy or merge to main without owner approval.
