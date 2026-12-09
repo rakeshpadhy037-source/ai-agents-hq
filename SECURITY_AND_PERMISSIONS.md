@@ -51,3 +51,12 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 - The API rejects an `active` status transition until trusted runtime identity and execution integration are complete. A registry record is a role definition, not a running agent.
 - Registry and knowledge endpoints require an authenticated owner session. Knowledge records retain source labels, sensitivity labels, creator attribution, and soft-archive timestamps.
 - Semantic retrieval, tenant-level data isolation, encryption-at-rest policy, retention automation, and agent-scoped knowledge grants remain future hardening work.
+
+
+## Trusted agent credentials
+- Agent credentials are generated only through owner-authenticated registry routes.
+- Raw credentials are shown once; only SHA-256 digests are persisted.
+- Credentials are time-limited (1–90 days), revocable, and resolved to agent identity from the server-side registry.
+- Paused, retired, and unprovisioned roles cannot authenticate.
+- Credential provisioning changes a role to `configured`, never `active`.
+- The gateway is still a local-only helper and is not yet wired to a complete HTTP/runtime principal middleware. No external side effects are enabled.
