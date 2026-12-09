@@ -1,44 +1,46 @@
 # AI AGENTS HQ — SECURITY AND PERMISSIONS
 
 ## Purpose
-Protect the platform, its data, users, and AI agents.
+Protect the platform, its data, users, and AI agents through server-enforced, least-privilege access.
 
 ## Security Principles
-- Least-privilege access
-- Secure authentication
-- Encrypted communication
-- Protected API keys
-- Activity logging
-- Human approval for sensitive actions
+- Deny access unless an exact permission grant exists.
+- Never treat an agent's own request or claim as owner approval.
+- Sensitive actions require a separate, explicit, time-limited owner approval.
+- Bind approvals to one actor, one action, and one exact resource.
+- Consume approvals once; reject expired, mismatched, revoked, or replayed approvals.
+- Record authorization decisions and permission changes in the audit log.
+- Keep secrets out of source control and use secure transport in deployment.
 
-## User Roles
+## User and Agent Roles
 - Platform Owner
-- Administrator
+- Administrator (future; no implicit owner privileges)
 - Department Manager
 - Specialist Agent
 - Read-Only User
 
-## Permission Rules
-1. Every user and agent must have defined permissions.
-2. Agents cannot access unauthorized departments.
-3. API keys must never be stored in public code.
-4. Sensitive operations require human approval.
-5. Access changes must be logged.
-6. Unauthorized access must be blocked.
+## Implemented Permission Model (Phase 1 foundation)
+1. Permission grants are exact matches on actor type, actor ID, action, and resource.
+2. A missing grant, mismatched actor, different resource, or revoked grant is denied.
+3. Sensitive actions are: `external_send`, `publish`, `purchase`, `payment`, `delete`, `deploy`, `permission_change`, `account_change`, and `secret_access`.
+4. A sensitive action requires both an active exact permission grant and a valid owner approval.
+5. Owner approvals expire after a configured short period (1–30 minutes) and can be consumed only once.
+6. The authorization service records allowed and denied decisions.
+7. Owner-only API endpoints create/revoke grants and issue approvals. They require an authenticated owner session.
 
-## Data Protection
-- Protect user information.
-- Restrict access to private data.
-- Use secure database connections.
-- Maintain backup and recovery procedures.
+## API Endpoints
+- `POST /api/v1/permissions/grants` — owner creates an exact permission grant.
+- `DELETE /api/v1/permissions/grants/{grant_id}` — owner revokes a grant.
+- `POST /api/v1/permissions/approvals` — owner issues a short-lived approval for a sensitive action.
+- Agent/runtime code must call `app.permission_engine.authorize_action(...)` immediately before executing the action. Do not execute the action if it raises `AuthorizationDenied`.
 
-## Incident Handling
-1. Detect suspicious activity.
-2. Restrict affected access.
-3. Record the incident.
-4. Notify the administrator.
-5. Review and resolve the issue.
+## Critical Integration Boundary
+The permission engine and owner management endpoints are implemented, but the future agent tool runner, workflow executor, and external integrations are not yet wired to this service. Until that integration is completed and tested, do not enable agent execution of sensitive actions. UI hiding is not a security boundary; every action must be checked server-side at execution time.
 
-## Implementation Status
-Security policies defined.
-Authentication and permission engine pending.
+## Data Protection and Incident Handling
+- Protect user information and restrict private data to explicitly granted resources.
+- Use managed PostgreSQL, versioned migrations, encrypted transport, backup and recovery before production.
+- Detect suspicious activity, restrict affected access, record the incident, notify the owner, and review the cause.
+
+## Remaining Production Gates
+Login throttling, email recovery/verification, security headers, origin/CSRF policy review, versioned migrations, production database configuration, runtime integration, and independent security review remain outstanding. This code is not production-ready.
