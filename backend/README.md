@@ -65,3 +65,9 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - The worker refuses to start unless AI_PROVIDER_ENABLED=true and AI_API_BASE_URL, AI_API_KEY, and AI_MODEL are all set. Keep it disabled until the owner explicitly approves provider usage and any associated charges.
 - The worker sends only text prompts to an OpenAI-compatible chat-completions endpoint. It has no tools and cannot perform external actions. Task content is treated as untrusted input.
 - This is an opt-in worker process, not an always-on hosted service. The owner must arrange hosting, secrets management, budgets, monitoring, and scaling before use.
+
+
+## Owner web console
+- The responsive owner console lives in frontend/index.html and is served at / by FastAPI from the same origin.
+- The console supports owner sign-in/first-time bootstrap, 108-role registry browsing, one-time agent credential provisioning, pause/resume, task assignment/cancellation, knowledge records, and status summaries.
+- Serve the app through the FastAPI process for session-cookie and CSRF behavior. The GitHub Pages copy is a static preview and cannot authenticate unless it is hosted alongside a configured API with an explicit secure deployment design.
