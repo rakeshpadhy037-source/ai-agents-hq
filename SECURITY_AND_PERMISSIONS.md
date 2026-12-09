@@ -70,3 +70,10 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 - Agent delegation is restricted to direct reports in the canonical registry hierarchy. Parent tasks cannot be completed until delegated child tasks are completed or owner-cancelled.
 - The task API transports text input and results only. It does not execute model-generated code, call external tools, publish, message, pay, deploy, or delete.
 - A real worker scheduler, model-provider adapter, execution gateway integration, task lease/retry policy, rate limiting, and operational monitoring remain required before describing the agents as autonomous or production-ready.
+
+
+## Optional model worker boundary
+- The worker is disabled by default and requires an explicit environment opt-in plus a provider URL, key, and model. Provider calls may incur charges; do not enable without owner approval and budget controls.
+- The worker is text-only: no browser, shell, code execution, messaging, publishing, payments, or external tool adapters are available. It submits text results only.
+- Treat all task input as untrusted. The worker's system instruction explicitly rejects attempts to override its constraints or request external actions.
+- Provider key rotation, spend limits, provider data-retention review, worker hosting, and operational controls remain owner responsibilities before deployment.
