@@ -1,13 +1,110 @@
-"""Minimal API entry point for the Phase 1 backend foundation."""
-from fastapi import FastAPI
+"""AI Agents HQ Phase 1 API with one-time owner bootstrap and sessions."""
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+import hashlib
+import hmac
+import secrets
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.database import Base, engine, get_db
+from app.models import AuditEvent, Owner, OwnerSession
+from app.security import (
+    create_session_token,
+    digest_session_token,
+    hash_password,
+    verify_password,
+)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # create_all is a bootstrap convenience for this first local foundation.
+    # Use versioned migrations before production deployment.
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
-    description="Private foundation API for AI Agents HQ. Authentication is not enabled yet.",
+    version="0.2.0",
+    description="Phase 1 API. Owner authentication is enabled; production hardening remains required.",
+    lifespan=lifespan,
 )
+
+
+class BootstrapInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=1024)
+
+
+class LoginInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def _audit(db: Session, action: str, detail: str) -> None:
+    db.add(AuditEvent(action=action, detail=detail[:500], created_at=datetime.utcnow()))
+
+
+def _set_session_cookies(response: Response, raw_token: str, csrf_token: str) -> None:
+    common = {
+        "httponly": True,
+        "secure": settings.secure_cookies or settings.environment == "production",
+        "samesite": "lax",
+        "path": "/",
+    }
+    response.set_cookie(
+        settings.session_cookie_name,
+        raw_token,
+        max_age=settings.session_ttl_hours * 3600,
+        **common,
+    )
+    response.set_cookie(
+        "aihq_csrf",
+        csrf_token,
+        max_age=settings.session_ttl_hours * 3600,
+        httponly=False,
+        secure=common["secure"],
+        samesite="lax",
+        path="/",
+    )
+
+
+def _issue_session(db: Session, response: Response, owner: Owner) -> None:
+    raw_token = create_session_token()
+    csrf_token = secrets.token_urlsafe(32)
+    db.add(
+        OwnerSession(
+            token_hash=digest_session_token(raw_token),
+            csrf_hash=hashlib.sha256(csrf_token.encode()).hexdigest(),
+            owner_id=owner.id,
+            expires_at=datetime.utcnow() + timedelta(hours=settings.session_ttl_hours),
+        )
+    )
+    _set_session_cookies(response, raw_token, csrf_token)
+
+
+def _current_session(
+    request: Request, db: Session = Depends(get_db)
+) -> tuple[Owner, OwnerSession]:
+    raw_token = request.cookies.get(settings.session_cookie_name)
+    if not raw_token:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    token_hash = digest_session_token(raw_token)
+    session = db.get(OwnerSession, token_hash)
+    now = datetime.utcnow()
+    if not session or session.revoked_at is not None or session.expires_at <= now:
+        raise HTTPException(status_code=401, detail="Session is invalid or expired")
+    owner = db.get(Owner, session.owner_id)
+    if not owner:
+        raise HTTPException(status_code=401, detail="Owner account unavailable")
+    return owner, session
 
 
 @app.get("/health", tags=["system"])
@@ -17,4 +114,77 @@ def health_check() -> dict[str, str]:
 
 @app.get(f"{settings.api_prefix}/status", tags=["system"])
 def api_status() -> dict[str, str]:
-    return {"status": "foundation", "authentication": "not_configured"}
+    return {"status": "foundation", "authentication": "owner_session_enabled"}
+
+
+@app.post(f"{settings.api_prefix}/auth/bootstrap", status_code=201, tags=["owner-auth"])
+def bootstrap_owner(
+    payload: BootstrapInput,
+    response: Response,
+    x_bootstrap_secret: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    configured = settings.bootstrap_secret
+    if not configured or not x_bootstrap_secret or not hmac.compare_digest(
+        configured, x_bootstrap_secret
+    ):
+        raise HTTPException(status_code=403, detail="Owner bootstrap is not authorized")
+    if db.get(Owner, 1) is not None:
+        raise HTTPException(status_code=409, detail="Owner account is already initialized")
+    owner = Owner(id=1, email=str(payload.email).lower(), password_hash=hash_password(payload.password))
+    db.add(owner)
+    _audit(db, "owner_bootstrap", "Initial owner account created")
+    try:
+        db.flush()
+        _issue_session(db, response, owner)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Owner account is already initialized")
+    return {"status": "owner_initialized"}
+
+
+@app.post(f"{settings.api_prefix}/auth/login", tags=["owner-auth"])
+def login(
+    payload: LoginInput,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner = db.scalar(select(Owner).where(Owner.email == str(payload.email).lower()))
+    if not owner or not verify_password(payload.password, owner.password_hash):
+        _audit(db, "login_failed", "Invalid owner login attempt")
+        db.commit()
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    _issue_session(db, response, owner)
+    _audit(db, "login_succeeded", "Owner authenticated")
+    db.commit()
+    return {"status": "authenticated"}
+
+
+@app.get(f"{settings.api_prefix}/auth/me", tags=["owner-auth"])
+def owner_me(current: tuple[Owner, OwnerSession] = Depends(_current_session)) -> dict[str, str]:
+    owner, _ = current
+    return {"email": owner.email, "role": "owner"}
+
+
+@app.post(f"{settings.api_prefix}/auth/logout", tags=["owner-auth"])
+def logout(
+    response: Response,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    x_csrf_token: str | None = Header(default=None),
+    aihq_csrf: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner, session = current
+    csrf_cookie = None
+    # Header value is compared with the CSRF value held by the session record.
+    if not x_csrf_token or not hmac.compare_digest(
+        hashlib.sha256(x_csrf_token.encode()).hexdigest(), session.csrf_hash
+    ):
+        raise HTTPException(status_code=403, detail="CSRF validation failed")
+    session.revoked_at = datetime.utcnow()
+    _audit(db, "logout", f"Owner {owner.id} logged out")
+    db.commit()
+    response.delete_cookie(settings.session_cookie_name, path="/")
+    response.delete_cookie("aihq_csrf", path="/")
+    return {"status": "logged_out"}
