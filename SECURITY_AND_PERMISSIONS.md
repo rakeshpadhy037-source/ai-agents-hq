@@ -93,3 +93,8 @@ Edge-level/distributed rate limiting, email recovery/verification, security head
 - A database-backed lockout tracks failures by a SHA-256 digest of normalized email plus direct client IP, avoiding raw identifiers in the throttle table.
 - Five consecutive failures trigger a 15-minute lockout with Retry-After; successful authentication clears the counter.
 - This is application-level throttling, not a substitute for edge/WAF rate limits, bot protection, or careful trusted-proxy configuration in production.
+
+
+## HTTP response hardening
+- Baseline headers include X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy. API responses use Cache-Control: no-store.
+- HSTS is enabled when ENVIRONMENT=production. TLS termination, proxy configuration, CSP design, dependency scanning and external security review remain deployment requirements.
