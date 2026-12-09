@@ -121,3 +121,37 @@ def test_owner_permission_and_approval_lists_are_protected(client):
     assert grants.json()["grants"][0]["action"] == "summarize"
     assert approvals.json()["total"] == 1
     assert approvals.json()["approvals"][0]["status"] == "available"
+
+
+def test_owner_login_throttles_repeated_failures(client):
+    for _ in range(4):
+        response = client.post("/api/v1/auth/login", json={
+            "email": "unknown@example.com", "password": "incorrect-password"
+        })
+        assert response.status_code == 401
+    blocked = client.post("/api/v1/auth/login", json={
+        "email": "unknown@example.com", "password": "incorrect-password"
+    })
+    assert blocked.status_code == 429
+    assert blocked.headers.get("retry-after") == "900"
+    another = client.post("/api/v1/auth/login", json={
+        "email": "unknown@example.com", "password": "another-password"
+    })
+    assert another.status_code == 429
+
+
+def test_successful_owner_login_clears_failed_attempt_counter(client):
+    payload = {"email": "owner@example.com", "password": "a-very-long-test-password"}
+    client.post(
+        "/api/v1/auth/bootstrap", json=payload,
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    for _ in range(4):
+        assert client.post("/api/v1/auth/login", json={
+            "email": payload["email"], "password": "wrong-password"
+        }).status_code == 401
+    assert client.post("/api/v1/auth/login", json=payload).status_code == 200
+    for _ in range(4):
+        assert client.post("/api/v1/auth/login", json={
+            "email": payload["email"], "password": "wrong-password"
+        }).status_code == 401
