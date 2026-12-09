@@ -29,3 +29,29 @@ class AuditEvent(Base):
     action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     detail: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+
+class PermissionGrant(Base):
+    __tablename__ = "permission_grants"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    actor_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    resource: Mapped[str] = mapped_column(String(255), nullable=False)
+    granted_by_owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class OwnerApproval(Base):
+    __tablename__ = "owner_approvals"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    actor_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    resource: Mapped[str] = mapped_column(String(255), nullable=False)
+    approved_by_owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
