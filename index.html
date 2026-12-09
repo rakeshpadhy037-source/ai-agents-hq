@@ -110,6 +110,25 @@ a{color:var(--accent)}.hidden{display:none!important}
     <div class="card"><h3>Agent hierarchy</h3><p class="muted">Commander → Chief of Staff → Department Managers → Specialists. Delegation is restricted to direct reports in the canonical registry.</p></div>
     <div class="card"><h3>Production gates</h3><p class="muted">Migrations, login throttling, recovery, managed database, secrets management, hosting, monitoring and independent security review remain necessary.</p></div>
    </div>
+   <h2 class="section-title">Permission grants</h2>
+   <div class="card"><form id="permissionForm" class="form-grid">
+    <div><label for="grantActorType">Actor type</label><select id="grantActorType"><option value="agent">Agent</option><option value="department_manager">Department manager</option></select></div>
+    <div><label for="grantActorId">Actor ID</label><input id="grantActorId" placeholder="COS-001" required maxlength="128"></div>
+    <div><label for="grantAction">Action</label><input id="grantAction" placeholder="summarize" required maxlength="80"></div>
+    <div><label for="grantResource">Exact resource</label><input id="grantResource" placeholder="document:123" required maxlength="255"></div>
+    <div class="full form-actions"><button class="primary" type="submit">Create exact grant</button></div>
+   </form></div>
+   <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Actor</th><th>Action</th><th>Resource</th><th>Status</th><th>Control</th></tr></thead><tbody id="grantRows"><tr><td colspan="5" class="empty">No grants.</td></tr></tbody></table></div>
+   <h2 class="section-title">Sensitive-action approvals</h2>
+   <div class="card"><form id="approvalForm" class="form-grid">
+    <div><label for="approvalActorType">Actor type</label><select id="approvalActorType"><option value="agent">Agent</option><option value="department_manager">Department manager</option></select></div>
+    <div><label for="approvalActorId">Actor ID</label><input id="approvalActorId" placeholder="COS-001" required maxlength="128"></div>
+    <div><label for="approvalAction">Sensitive action</label><select id="approvalAction"><option>external_send</option><option>publish</option><option>purchase</option><option>payment</option><option>delete</option><option>deploy</option><option>permission_change</option><option>account_change</option><option>secret_access</option></select></div>
+    <div><label for="approvalResource">Exact resource</label><input id="approvalResource" placeholder="post:123" required maxlength="255"></div>
+    <div><label for="approvalExpiry">Expiry (minutes)</label><select id="approvalExpiry"><option>5</option><option selected>10</option><option>15</option><option>30</option></select></div>
+    <div class="form-actions"><button class="primary" type="submit">Issue one-time approval</button></div>
+   </form></div>
+   <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Actor</th><th>Action</th><th>Resource</th><th>Status</th><th>Expires</th></tr></thead><tbody id="approvalRows"><tr><td colspan="5" class="empty">No approvals.</td></tr></tbody></table></div>
    <h2 class="section-title">Recent audit events</h2><div class="table-wrap"><table><thead><tr><th>Time</th><th>Action</th><th>Detail</th></tr></thead><tbody id="auditRows"><tr><td colspan="3" class="empty">No audit events loaded.</td></tr></tbody></table></div>
    <div class="notice">Do not enable a paid AI provider until you have reviewed its pricing, data handling and budget. The worker is disabled by default.</div>
   </section>
@@ -119,7 +138,7 @@ a{color:var(--accent)}.hidden{display:none!important}
 <div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal"><div class="page-head"><h2 id="modalTitle">Agent credential</h2><button id="closeModal">Close</button></div><p class="muted">This secret is shown once. Copy it now and store it securely. Do not paste it into chats or commit it to GitHub.</p><div id="modalBody" class="secret"></div><div class="form-actions"><button id="copySecret" class="primary">Copy credential</button></div></div></div>
 <script>
 const API="/api/v1";
-let owner=null, agents=[], tasks=[], knowledge=[], auditEvents=[], monitoring={}, currentSecret="";
+let owner=null, agents=[], tasks=[], knowledge=[], auditEvents=[], grants=[], approvals=[], monitoring={}, currentSecret="";
 const byId=(id)=>document.getElementById(id);
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,(ch)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function toast(message){const el=byId("toast");el.textContent=message;el.classList.remove("hidden");setTimeout(()=>el.classList.add("hidden"),3200);}
@@ -140,12 +159,12 @@ async function checkSession(){
 }
 async function refreshAll(){
  try{
-  const [registry,taskData,knowledgeData,monitorData,auditData,health]=await Promise.all([
-   api("/registry"),api("/tasks"),api("/knowledge"),api("/monitoring/summary"),api("/audit-events?limit=100"),fetch("/health",{credentials:"same-origin"}).then(r=>r.json())
+  const [registry,taskData,knowledgeData,monitorData,auditData,grantData,approvalData,health]=await Promise.all([
+   api("/registry"),api("/tasks"),api("/knowledge"),api("/monitoring/summary"),api("/audit-events?limit=100"),api("/permissions/grants"),api("/permissions/approvals"),fetch("/health",{credentials:"same-origin"}).then(r=>r.json())
   ]);
-  agents=registry.agents||[];tasks=taskData.tasks||[];knowledge=knowledgeData.records||[];auditEvents=auditData.events||[];monitoring=monitorData||{};
+  agents=registry.agents||[];tasks=taskData.tasks||[];knowledge=knowledgeData.records||[];auditEvents=auditData.events||[];grants=grantData.grants||[];approvals=approvalData.approvals||[];monitoring=monitorData||{};
   byId("connection").textContent=health.status==="ok"?"Backend connected":"Backend unavailable";
-  renderOverview();renderAgents();renderTasks();renderKnowledge();renderAudit();
+  renderOverview();renderAgents();renderTasks();renderKnowledge();renderAudit();renderPermissions();
  }catch(error){byId("connection").textContent="Backend error";toast(error.message);}
 }
 function renderOverview(){
@@ -174,6 +193,10 @@ function renderTasks(){
   const cancel=["pending","claimed"].includes(t.status)?'<button class="danger" data-action="cancel-task" data-id="'+escapeHTML(t.task_id)+'">Cancel</button>':'';
   return '<tr><td><strong>'+escapeHTML(t.title)+'</strong><div class="muted">'+escapeHTML(t.task_id)+'</div></td><td>'+escapeHTML(t.agent_id)+'</td><td>'+escapeHTML(t.parent_task_id||"Root task")+'</td><td>'+badge(t.status)+'</td><td>'+escapeHTML(result)+'</td><td>'+cancel+'</td></tr>';
  }).join("")||'<tr><td colspan="6" class="empty">No tasks yet.</td></tr>';
+}
+function renderPermissions(){
+ byId("grantRows").innerHTML=grants.map(g=>'<tr><td>'+escapeHTML(g.actor_type)+': '+escapeHTML(g.actor_id)+'</td><td>'+escapeHTML(g.action)+'</td><td>'+escapeHTML(g.resource)+'</td><td>'+badge(g.revoked_at?"revoked":"active")+'</td><td>'+(g.revoked_at?'—':'<button class="danger" data-action="revoke-grant" data-id="'+escapeHTML(g.grant_id)+'">Revoke</button>')+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No permission grants.</td></tr>';
+ byId("approvalRows").innerHTML=approvals.map(a=>'<tr><td>'+escapeHTML(a.actor_type)+': '+escapeHTML(a.actor_id)+'</td><td>'+escapeHTML(a.action)+'</td><td>'+escapeHTML(a.resource)+'</td><td>'+badge(a.status)+'</td><td>'+escapeHTML(new Date(a.expires_at).toLocaleString())+'</td></tr>').join("")||'<tr><td colspan="5" class="empty">No approvals.</td></tr>';
 }
 function renderAudit(){
  byId("auditRows").innerHTML=auditEvents.map(ev=>'<tr><td>'+escapeHTML(new Date(ev.created_at).toLocaleString())+'</td><td>'+escapeHTML(ev.action)+'</td><td>'+escapeHTML(ev.detail)+'</td></tr>').join("")||'<tr><td colspan="3" class="empty">No audit events yet.</td></tr>';
@@ -208,6 +231,10 @@ byId("closeModal").addEventListener("click",()=>{byId("modalBackdrop").classList
 byId("copySecret").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentSecret);toast("Credential copied. Store it securely.");}catch(_){toast("Clipboard unavailable; select and copy the credential manually.");}});
 byId("taskForm").addEventListener("submit",async e=>{e.preventDefault();try{const result=await api("/tasks",{method:"POST",body:JSON.stringify({agent_id:byId("taskAgent").value,title:byId("taskTitle").value,input_text:byId("taskInput").value})});byId("taskForm").reset();toast("Task assigned: "+result.task_id);await refreshAll();}catch(error){toast(error.message);}});
 byId("taskRows").addEventListener("click",async e=>{const b=e.target.closest('button[data-action="cancel-task"]');if(!b)return;try{await api("/tasks/"+encodeURIComponent(b.dataset.id)+"/cancel",{method:"POST",body:"{}"});toast("Task cancelled.");await refreshAll();}catch(error){toast(error.message);}});
+
+byId("permissionForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/permissions/grants",{method:"POST",body:JSON.stringify({actor_type:byId("grantActorType").value,actor_id:byId("grantActorId").value,action:byId("grantAction").value,resource:byId("grantResource").value})});byId("permissionForm").reset();toast("Exact permission grant created.");await refreshAll();}catch(error){toast(error.message);}});
+byId("grantRows").addEventListener("click",async e=>{const b=e.target.closest('button[data-action="revoke-grant"]');if(!b)return;try{await api("/permissions/grants/"+encodeURIComponent(b.dataset.id),{method:"DELETE"});toast("Permission grant revoked.");await refreshAll();}catch(error){toast(error.message);}});
+byId("approvalForm").addEventListener("submit",async e=>{e.preventDefault();try{const result=await api("/permissions/approvals",{method:"POST",body:JSON.stringify({actor_type:byId("approvalActorType").value,actor_id:byId("approvalActorId").value,action:byId("approvalAction").value,resource:byId("approvalResource").value,expires_in_minutes:Number(byId("approvalExpiry").value)})});currentSecret=result.approval_id;byId("modalTitle").textContent="One-time owner approval";byId("modalBody").textContent=currentSecret;byId("modalBackdrop").classList.remove("hidden");toast("Short-lived approval issued.");await refreshAll();}catch(error){toast(error.message);}});
 byId("knowledgeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/knowledge",{method:"POST",body:JSON.stringify({title:byId("knowledgeTitle").value,category:byId("knowledgeCategory").value,source:byId("knowledgeSource").value,sensitivity:byId("knowledgeSensitivity").value,content:byId("knowledgeContent").value})});byId("knowledgeForm").reset();byId("knowledgeCategory").value="general";byId("knowledgeSource").value="owner";toast("Knowledge saved.");await refreshAll();}catch(error){toast(error.message);}});
 byId("knowledgeRows").addEventListener("click",async e=>{const b=e.target.closest('button[data-action="archive-knowledge"]');if(!b)return;try{await api("/knowledge/"+encodeURIComponent(b.dataset.id),{method:"DELETE"});toast("Record archived.");await refreshAll();}catch(error){toast(error.message);}});
 checkSession();
