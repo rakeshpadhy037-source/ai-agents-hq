@@ -71,3 +71,9 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - The responsive owner console lives in frontend/index.html and is served at / by FastAPI from the same origin.
 - The console supports owner sign-in/first-time bootstrap, 108-role registry browsing, one-time agent credential provisioning, pause/resume, task assignment/cancellation, knowledge records, and status summaries.
 - Serve the app through the FastAPI process for session-cookie and CSRF behavior. The GitHub Pages copy is a static preview and cannot authenticate unless it is hosted alongside a configured API with an explicit secure deployment design.
+
+
+## Owner monitoring and audit
+- GET /api/v1/monitoring/summary returns role and task counts plus the number of audit events in the last 24 hours.
+- GET /api/v1/audit-events?limit=100 returns the most recent owner-visible audit events (limit capped at 200).
+- Both endpoints require an authenticated owner session; the web console displays the recent audit feed.
