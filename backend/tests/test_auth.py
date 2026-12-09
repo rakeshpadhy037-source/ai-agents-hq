@@ -88,3 +88,10 @@ def test_invalid_login_does_not_authenticate(client):
     )
     assert response.status_code == 401
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_owner_console_is_served_from_same_origin(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "AI AGENTS HQ" in response.text
+    assert "Owner sign in" in response.text
