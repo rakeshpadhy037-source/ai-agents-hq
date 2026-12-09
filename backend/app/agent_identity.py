@@ -61,7 +61,7 @@ def authenticate_agent_credential(db: Session, raw_token: str) -> AgentPrincipal
     if credential is None:
         return None
     role = db.get(AgentRegistry, credential.agent_id)
-    if role is None or role.status in {"paused", "retired", "active", "planned"}:
+    if role is None or role.status in {"paused", "retired", "planned"}:
         return None
     credential.last_used_at = datetime.utcnow()
     db.flush()
