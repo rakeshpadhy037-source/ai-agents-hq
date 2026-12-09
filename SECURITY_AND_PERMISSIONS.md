@@ -43,7 +43,7 @@ The permission engine and internal local-only execution gateway are implemented 
 - Detect suspicious activity, restrict affected access, record the incident, notify the owner, and review the cause.
 
 ## Remaining Production Gates
-Login throttling, email recovery/verification, security headers, origin/CSRF policy review, versioned migrations, production database configuration, runtime integration, and independent security review remain outstanding. This code is not production-ready.
+Edge-level/distributed rate limiting, email recovery/verification, security headers, origin/CSRF policy review, versioned migrations, production database configuration, runtime hosting/integration, and independent security review remain outstanding. This code is not production-ready.
 
 
 ## Registry and knowledge controls
@@ -87,3 +87,9 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 ## Owner permission inventory
 - Owner-only read endpoints expose recent permission grants and approval state, including revoked, consumed and expired records.
 - The owner console can create/revoke exact grants and issue short-lived approvals. Approval records alone do not authorize a public endpoint or bypass the execution gateway's external-effect block.
+
+
+## Owner login throttling
+- A database-backed lockout tracks failures by a SHA-256 digest of normalized email plus direct client IP, avoiding raw identifiers in the throttle table.
+- Five consecutive failures trigger a 15-minute lockout with Retry-After; successful authentication clears the counter.
+- This is application-level throttling, not a substitute for edge/WAF rate limits, bot protection, or careful trusted-proxy configuration in production.
