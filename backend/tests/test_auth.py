@@ -1,0 +1,90 @@
+"""End-to-end tests for the owner authentication lifecycle."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.config import settings
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSession = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=test_engine)
+
+    def override_get_db():
+        db = TestingSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(settings, "bootstrap_secret", "test-only-bootstrap-secret")
+    monkeypatch.setattr(settings, "environment", "test")
+    monkeypatch.setattr(settings, "secure_cookies", False)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=test_engine)
+    test_engine.dispose()
+
+
+def test_owner_bootstrap_is_one_time_and_creates_authenticated_session(client):
+    payload = {"email": "owner@example.com", "password": "a-very-long-test-password"}
+    headers = {"X-Bootstrap-Secret": "test-only-bootstrap-secret"}
+
+    first = client.post("/api/v1/auth/bootstrap", json=payload, headers=headers)
+    assert first.status_code == 201
+    assert first.json()["status"] == "owner_initialized"
+    assert client.cookies.get("aihq_session")
+    assert client.get("/api/v1/auth/me").json() == {
+        "email": "owner@example.com",
+        "role": "owner",
+    }
+
+    second = client.post("/api/v1/auth/bootstrap", json=payload, headers=headers)
+    assert second.status_code == 409
+
+
+def test_bootstrap_requires_secret(client):
+    response = client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+    )
+    assert response.status_code == 403
+
+
+def test_login_and_csrf_protected_logout_revoke_session(client):
+    payload = {"email": "owner@example.com", "password": "a-very-long-test-password"}
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json=payload,
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": client.cookies["aihq_csrf"]})
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    login = client.post("/api/v1/auth/login", json=payload)
+    assert login.status_code == 200
+    csrf = client.cookies["aihq_csrf"]
+    logout = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert logout.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_invalid_login_does_not_authenticate(client):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nobody@example.com", "password": "incorrect-password"},
+    )
+    assert response.status_code == 401
+    assert client.get("/api/v1/auth/me").status_code == 401
