@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>AI Agents HQ — Owner Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0d0f12;--panel:#171a20;--panel2:#1d222a;--line:#2c323c;--text:#f3f5f7;--muted:#9aa4b2;--accent:#8bb7ff;--good:#83d6a4;--warn:#f1c778;--bad:#f08d8d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:9px;padding:9px 13px}button:hover{border-color:var(--accent)}button.primary{background:#24446e;border-color:#4777b5}button.danger{color:#ffb5b5;border-color:#754343}button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;background:#101318;border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--text);outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent)}textarea{min-height:110px;resize:vertical}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}
+a{color:var(--accent)}.hidden{display:none!important}
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}.auth-card{width:min(100%,440px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 18px 60px #0006}
+.brand{font-weight:800;letter-spacing:.08em;font-size:18px}.eyebrow{font-size:11px;color:var(--muted);letter-spacing:.16em;margin:7px 0 22px}.auth-card h1{font-size:25px;margin:0 0 8px}.muted{color:var(--muted)}.auth-actions{display:flex;gap:9px;margin-top:18px;flex-wrap:wrap}.hint{font-size:12px;color:var(--muted);margin-top:16px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 22px;border-bottom:1px solid var(--line);background:#111419;position:sticky;top:0;z-index:5}
+.top-right{display:flex;align-items:center;gap:10px}.owner-chip{font-size:12px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.shell{max-width:1500px;margin:auto;padding:18px 22px 50px}.nav{display:flex;gap:8px;overflow:auto;padding:3px 0 16px}.nav button{white-space:nowrap;background:transparent}.nav button.active{background:#243248;border-color:#5275a1;color:#dbeaff}
+.page{display:none}.page.active{display:block}.page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 18px}.page-head h1{font-size:23px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.hero{padding:23px;border:1px solid #35465d;border-radius:15px;background:linear-gradient(120deg,#1d2d42,#171b23);margin-bottom:16px}.hero h2{margin:0 0 7px;font-size:22px}.hero p{margin:0;color:#c1cedd;max-width:800px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.stat-label{color:var(--muted);font-size:12px}.stat-value{font-size:28px;font-weight:750;margin-top:5px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.section-title{font-size:16px;margin:22px 0 11px}.status{display:inline-flex;border-radius:99px;padding:3px 9px;font-size:11px;background:#29313c;color:#c6d0dc}.status.completed,.status.active{background:#193526;color:var(--good)}.status.pending,.status.configured,.status.testing{background:#293a52;color:#b7d4ff}.status.failed,.status.paused,.status.cancelled,.status.retired{background:#422727;color:#ffb9b9}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}th{color:#aebed1;background:#1c222b;font-weight:650}td{color:#dce1e8}tr:last-child td{border-bottom:0}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:6px 9px;font-size:12px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.form-grid .full{grid-column:1/-1}.form-actions{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.empty{padding:25px;text-align:center;color:var(--muted)}.notice{border:1px solid #65522e;background:#292316;color:#f3d69b;border-radius:10px;padding:12px;font-size:13px;margin:12px 0}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#253448;border:1px solid #55769e;padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw;box-shadow:0 8px 30px #0008}
+.modal-backdrop{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:30}.modal{width:min(100%,600px);background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px}.secret{overflow-wrap:anywhere;background:#0b0e12;padding:12px;border:1px solid var(--line);border-radius:8px;font-family:monospace}
+.footer-note{font-size:12px;color:var(--muted);margin-top:18px}
+@media(max-width:760px){.topbar{padding:13px 15px}.shell{padding:13px 14px 40px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.page-head{align-items:flex-start;flex-direction:column}.owner-chip{display:none}.hero{padding:18px}.hero h2{font-size:19px}}
+</style>
+</head>
+<body>
+<section id="authView" class="auth-wrap">
+ <div class="auth-card">
+  <div class="brand">AI AGENTS HQ</div><div class="eyebrow">OWNER CONTROL CENTER · 108-ROLE PLATFORM</div>
+  <h1 id="authTitle">Owner sign in</h1><p class="muted" id="authDescription">Sign in to manage your agent workforce, tasks and knowledge.</p>
+  <form id="loginForm">
+   <label for="email">Owner email</label><input id="email" type="email" autocomplete="username" required>
+   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="12" required>
+   <div class="auth-actions"><button class="primary" type="submit">Sign in</button><button type="button" id="showBootstrap">First-time owner setup</button></div>
+  </form>
+  <form id="bootstrapForm" class="hidden">
+   <label for="bootstrapEmail">Owner email</label><input id="bootstrapEmail" type="email" required>
+   <label for="bootstrapPassword">Create password (12+ characters)</label><input id="bootstrapPassword" type="password" minlength="12" required>
+   <label for="bootstrapSecret">One-time bootstrap secret from server environment</label><input id="bootstrapSecret" type="password" required>
+   <div class="auth-actions"><button class="primary" type="submit">Create owner account</button><button type="button" id="showLogin">Back to sign in</button></div>
+  </form>
+  <p class="hint">Owner account setup is one-time. Never share your password, bootstrap secret or agent credentials.</p>
+ </div>
+</section>
+<div id="appView" class="hidden">
+ <header class="topbar"><div><div class="brand">AI AGENTS HQ</div><div class="muted" style="font-size:11px">OWNER CONSOLE</div></div><div class="top-right"><span id="connection" class="status">Checking backend</span><span id="ownerEmail" class="owner-chip"></span><button id="refreshBtn">Refresh</button><button id="logoutBtn">Sign out</button></div></header>
+ <main class="shell">
+  <nav class="nav" id="nav">
+   <button class="active" data-page="overview">Overview</button><button data-page="agents">Agent Directory</button><button data-page="tasks">Tasks & Delegation</button><button data-page="knowledge">Knowledge Base</button><button data-page="security">Security</button>
+  </nav>
+  <section id="overview" class="page active">
+   <div class="hero"><h2>Your AI workforce, under your control.</h2><p>Manage the canonical 108-role structure, assign work, review results and retain final authority. Model workers are optional and remain disabled until explicitly configured.</p></div>
+   <div class="stats">
+    <div class="card"><div class="stat-label">Registered roles</div><div class="stat-value" id="statAgents">—</div></div>
+    <div class="card"><div class="stat-label">Configured credentials</div><div class="stat-value" id="statConfigured">—</div></div>
+    <div class="card"><div class="stat-label">Open tasks</div><div class="stat-value" id="statOpen">—</div></div>
+    <div class="card"><div class="stat-label">Completed tasks</div><div class="stat-value" id="statCompleted">—</div></div>
+   </div>
+   <div class="grid2">
+    <div class="card"><h3>Platform structure</h3><p class="muted">1 Commander · 1 Chief of Staff · 1 Knowledge & Memory Manager · 15 Department Managers · 90 Specialists.</p><p class="muted">15 departments, seven roles each including the department manager.</p></div>
+    <div class="card"><h3>Execution boundary</h3><p class="muted">Agents can process assigned text tasks through the opt-in worker. External actions such as publishing, messaging, payments and deployment remain blocked.</p><span class="status configured">Owner controlled</span></div>
+   </div>
+   <p class="footer-note">A configured role is not necessarily running. A worker needs hosting and an explicitly enabled model provider.</p>
+  </section>
+  <section id="agents" class="page">
+   <div class="page-head"><div><h1>Agent Directory</h1><div class="sub">Provision credentials one role at a time. Raw credentials are shown only once.</div></div><button id="bootstrapRegistry" class="primary">Load 108-role catalogue</button></div>
+   <div class="form-grid" style="margin-bottom:12px">
+    <div><label for="agentSearch">Search roles</label><input id="agentSearch" placeholder="Name, ID or department"></div>
+    <div><label for="agentStatus">Filter status</label><select id="agentStatus"><option value="">All statuses</option><option>planned</option><option>configured</option><option>testing</option><option>active</option><option>paused</option><option>retired</option></select></div>
+   </div>
+   <div class="table-wrap"><table><thead><tr><th>Role</th><th>Department</th><th>Type</th><th>Status</th><th>Owner controls</th></tr></thead><tbody id="agentRows"><tr><td colspan="5" class="empty">Sign in and load the registry.</td></tr></tbody></table></div>
+  </section>
+  <section id="tasks" class="page">
+   <div class="page-head"><div><h1>Tasks & Delegation</h1><div class="sub">Owner assigns root tasks. Agents can delegate only to their direct reports.</div></div></div>
+   <div class="card">
+    <h3>Assign a task</h3><form id="taskForm" class="form-grid">
+     <div><label for="taskAgent">Configured agent</label><select id="taskAgent" required></select></div>
+     <div><label for="taskTitle">Task title</label><input id="taskTitle" maxlength="200" required></div>
+     <div class="full"><label for="taskInput">Instructions and context</label><textarea id="taskInput" maxlength="50000" required></textarea></div>
+     <div class="full form-actions"><button class="primary" type="submit">Assign task</button></div>
+    </form>
+   </div>
+   <h2 class="section-title">Recent tasks</h2><div class="table-wrap"><table><thead><tr><th>Task</th><th>Agent</th><th>Parent</th><th>Status</th><th>Result / failure</th><th>Owner action</th></tr></thead><tbody id="taskRows"><tr><td colspan="6" class="empty">No tasks loaded.</td></tr></tbody></table></div>
+  </section>
+  <section id="knowledge" class="page">
+   <div class="page-head"><div><h1>Knowledge Base</h1><div class="sub">Owner-governed records with source and sensitivity labels.</div></div></div>
+   <div class="card"><h3>Add knowledge</h3><form id="knowledgeForm" class="form-grid">
+    <div><label for="knowledgeTitle">Title</label><input id="knowledgeTitle" maxlength="200" required></div>
+    <div><label for="knowledgeCategory">Category</label><input id="knowledgeCategory" maxlength="80" value="general" required></div>
+    <div><label for="knowledgeSource">Source</label><input id="knowledgeSource" maxlength="255" value="owner" required></div>
+    <div><label for="knowledgeSensitivity">Sensitivity</label><select id="knowledgeSensitivity"><option>internal</option><option>confidential</option><option>public</option></select></div>
+    <div class="full"><label for="knowledgeContent">Content</label><textarea id="knowledgeContent" maxlength="50000" required></textarea></div>
+    <div class="full form-actions"><button class="primary" type="submit">Save knowledge</button></div>
+   </form></div>
+   <h2 class="section-title">Stored records</h2><div class="table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Sensitivity</th><th>Source</th><th>Action</th></tr></thead><tbody id="knowledgeRows"><tr><td colspan="5" class="empty">No records loaded.</td></tr></tbody></table></div>
+  </section>
+  <section id="security" class="page">
+   <div class="page-head"><div><h1>Security & Owner Authority</h1><div class="sub">The platform defaults to deny. Sensitive external actions are not enabled.</div></div></div>
+   <div class="grid2">
+    <div class="card"><h3>Authentication</h3><p class="muted">Owner passwords are Argon2-hashed. Session tokens are opaque and only their SHA-256 digests are stored. Agent credentials are one-time-display, hashed and revocable.</p></div>
+    <div class="card"><h3>Authorization</h3><p class="muted">Exact actor, action and resource grants are required. Sensitive actions require a short-lived, single-use owner approval. External effects remain blocked.</p></div>
+    <div class="card"><h3>Agent hierarchy</h3><p class="muted">Commander → Chief of Staff → Department Managers → Specialists. Delegation is restricted to direct reports in the canonical registry.</p></div>
+    <div class="card"><h3>Production gates</h3><p class="muted">Migrations, login throttling, recovery, managed database, secrets management, hosting, monitoring and independent security review remain necessary.</p></div>
+   </div>
+   <div class="notice">Do not enable a paid AI provider until you have reviewed its pricing, data handling and budget. The worker is disabled by default.</div>
+  </section>
+ </main>
+</div>
+<div id="toast" class="toast hidden" role="status"></div>
+<div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal"><div class="page-head"><h2 id="modalTitle">Agent credential</h2><button id="closeModal">Close</button></div><p class="muted">This secret is shown once. Copy it now and store it securely. Do not paste it into chats or commit it to GitHub.</p><div id="modalBody" class="secret"></div><div class="form-actions"><button id="copySecret" class="primary">Copy credential</button></div></div></div>
+<script>
+const API="/api/v1";
+let owner=null, agents=[], tasks=[], knowledge=[], currentSecret="";
+const byId=(id)=>document.getElementById(id);
+function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,(ch)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function toast(message){const el=byId("toast");el.textContent=message;el.classList.remove("hidden");setTimeout(()=>el.classList.add("hidden"),3200);}
+async function api(path,options={}){
+ const headers=Object.assign({"Content-Type":"application/json"},options.headers||{});
+ const response=await fetch(API+path,Object.assign({credentials:"same-origin"},options,{headers}));
+ let data={};try{data=await response.json();}catch(_){}
+ if(!response.ok)throw new Error(data.detail||("Request failed ("+response.status+")"));
+ return data;
+}
+function showAuth(){byId("authView").classList.remove("hidden");byId("appView").classList.add("hidden");}
+function showApp(){byId("authView").classList.add("hidden");byId("appView").classList.remove("hidden");byId("ownerEmail").textContent=owner.email||"";}
+function switchPage(name){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===name));document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));}
+function badge(status){return '<span class="status '+escapeHTML(status)+'">'+escapeHTML(status)+'</span>';}
+async function checkSession(){
+ try{owner=await api("/auth/me");showApp();await refreshAll();}
+ catch(_){showAuth();}
+}
+async function refreshAll(){
+ try{
+  const [registry,taskData,knowledgeData,health]=await Promise.all([
+   api("/registry"),api("/tasks"),api("/knowledge"),fetch("/health",{credentials:"same-origin"}).then(r=>r.json())
+  ]);
+  agents=registry.agents||[];tasks=taskData.tasks||[];knowledge=knowledgeData.records||[];
+  byId("connection").textContent=health.status==="ok"?"Backend connected":"Backend unavailable";
+  renderOverview();renderAgents();renderTasks();renderKnowledge();
+ }catch(error){byId("connection").textContent="Backend error";toast(error.message);}
+}
+function renderOverview(){
+ byId("statAgents").textContent=agents.length;
+ byId("statConfigured").textContent=agents.filter(a=>["configured","testing","active"].includes(a.status)).length;
+ byId("statOpen").textContent=tasks.filter(t=>["pending","claimed"].includes(t.status)).length;
+ byId("statCompleted").textContent=tasks.filter(t=>t.status==="completed").length;
+}
+function renderAgents(){
+ const query=byId("agentSearch").value.toLowerCase(),status=byId("agentStatus").value;
+ const rows=agents.filter(a=>(!status||a.status===status)&&(!query||(a.agent_id+" "+a.name+" "+a.department).toLowerCase().includes(query)));
+ byId("agentRows").innerHTML=rows.map(a=>{
+  const statusAction=a.status==="paused"?'<button data-action="resume" data-id="'+escapeHTML(a.agent_id)+'">Resume</button>':(["retired"].includes(a.status)?'':'<button data-action="pause" data-id="'+escapeHTML(a.agent_id)+'">Pause</button>');
+  const provision=["planned","configured","testing"].includes(a.status)?'<button data-action="provision" data-id="'+escapeHTML(a.agent_id)+'">'+(a.status==="planned"?"Provision key":"Rotate key")+'</button>':'';
+  return '<tr><td><strong>'+escapeHTML(a.name)+'</strong><div class="muted">'+escapeHTML(a.agent_id)+'</div></td><td>'+escapeHTML(a.department)+'</td><td>'+escapeHTML(a.agent_type)+'</td><td>'+badge(a.status)+'</td><td><div class="actions">'+provision+statusAction+'</div></td></tr>';
+ }).join("")||'<tr><td colspan="5" class="empty">No matching roles.</td></tr>';
+ const configured=agents.filter(a=>["configured","testing","active"].includes(a.status));
+ byId("taskAgent").innerHTML=configured.map(a=>'<option value="'+escapeHTML(a.agent_id)+'">'+escapeHTML(a.name)+' · '+escapeHTML(a.agent_id)+'</option>').join("")||'<option value="">Provision an agent first</option>';
+}
+function renderTasks(){
+ byId("taskRows").innerHTML=tasks.map(t=>{
+  const result=t.result_text||t.failure_reason||"—";
+  const cancel=["pending","claimed"].includes(t.status)?'<button class="danger" data-action="cancel-task" data-id="'+escapeHTML(t.task_id)+'">Cancel</button>':'';
+  return '<tr><td><strong>'+escapeHTML(t.title)+'</strong><div class="muted">'+escapeHTML(t.task_id)+'</div></td><td>'+escapeHTML(t.agent_id)+'</td><td>'+escapeHTML(t.parent_task_id||"Root task")+'</td><td>'+badge(t.status)+'</td><td>'+escapeHTML(result)+'</td><td>'+cancel+'</td></tr>';
+ }).join("")||'<tr><td colspan="6" class="empty">No tasks yet.</td></tr>';
+}
+function renderKnowledge(){
+ byId("knowledgeRows").innerHTML=knowledge.map(k=>'<tr><td>'+escapeHTML(k.title)+'</td><td>'+escapeHTML(k.category)+'</td><td>'+escapeHTML(k.sensitivity)+'</td><td>'+escapeHTML(k.source)+'</td><td><button class="danger" data-action="archive-knowledge" data-id="'+escapeHTML(k.id)+'">Archive</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">No knowledge records yet.</td></tr>';
+}
+byId("nav").addEventListener("click",e=>{const b=e.target.closest("button[data-page]");if(b)switchPage(b.dataset.page);});
+byId("showBootstrap").addEventListener("click",()=>{byId("loginForm").classList.add("hidden");byId("bootstrapForm").classList.remove("hidden");byId("authTitle").textContent="First-time owner setup";byId("authDescription").textContent="Create the single owner account. You need the bootstrap secret configured on the server.";});
+byId("showLogin").addEventListener("click",()=>{byId("bootstrapForm").classList.add("hidden");byId("loginForm").classList.remove("hidden");byId("authTitle").textContent="Owner sign in";byId("authDescription").textContent="Sign in to manage your agent workforce, tasks and knowledge.";});
+byId("loginForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/auth/login",{method:"POST",body:JSON.stringify({email:byId("email").value,password:byId("password").value})});owner=await api("/auth/me");showApp();await refreshAll();toast("Signed in.");}catch(error){toast(error.message);}});
+byId("bootstrapForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/auth/bootstrap",{method:"POST",headers:{"X-Bootstrap-Secret":byId("bootstrapSecret").value},body:JSON.stringify({email:byId("bootstrapEmail").value,password:byId("bootstrapPassword").value})});owner=await api("/auth/me");showApp();await refreshAll();toast("Owner account created.");}catch(error){toast(error.message);}});
+function getCookie(name){const match=document.cookie.split("; ").find(x=>x.startsWith(name+"="));return match?decodeURIComponent(match.split("=").slice(1).join("=")):"";}
+byId("logoutBtn").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST",headers:{"X-CSRF-Token":getCookie("aihq_csrf")}});}catch(error){toast(error.message);}owner=null;showAuth();});
+byId("refreshBtn").addEventListener("click",refreshAll);
+byId("bootstrapRegistry").addEventListener("click",async()=>{try{const result=await api("/registry/bootstrap",{method:"POST",body:"{}"});toast("Registry ready: "+result.total_roles+" roles.");await refreshAll();}catch(error){toast(error.message);}});
+byId("agentSearch").addEventListener("input",renderAgents);byId("agentStatus").addEventListener("change",renderAgents);
+byId("agentRows").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-action]");if(!b)return;const id=b.dataset.id,action=b.dataset.action;
+ try{
+  if(action==="provision"){
+   const result=await api("/registry/"+encodeURIComponent(id)+"/credentials",{method:"POST",body:JSON.stringify({ttl_days:30})});
+   currentSecret=result.credential;byId("modalTitle").textContent="Credential · "+id;byId("modalBody").textContent=currentSecret;byId("modalBackdrop").classList.remove("hidden");
+  }else{
+   const status=action==="pause"?"paused":"configured";
+   await api("/registry/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({status})});
+   toast("Role status updated.");await refreshAll();
+  }
+ }catch(error){toast(error.message);}
+});
+byId("closeModal").addEventListener("click",()=>{byId("modalBackdrop").classList.add("hidden");byId("modalBody").textContent="";currentSecret="";});
+byId("copySecret").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentSecret);toast("Credential copied. Store it securely.");}catch(_){toast("Clipboard unavailable; select and copy the credential manually.");}});
+byId("taskForm").addEventListener("submit",async e=>{e.preventDefault();try{const result=await api("/tasks",{method:"POST",body:JSON.stringify({agent_id:byId("taskAgent").value,title:byId("taskTitle").value,input_text:byId("taskInput").value})});byId("taskForm").reset();toast("Task assigned: "+result.task_id);await refreshAll();}catch(error){toast(error.message);}});
+byId("taskRows").addEventListener("click",async e=>{const b=e.target.closest('button[data-action="cancel-task"]');if(!b)return;try{await api("/tasks/"+encodeURIComponent(b.dataset.id)+"/cancel",{method:"POST",body:"{}"});toast("Task cancelled.");await refreshAll();}catch(error){toast(error.message);}});
+byId("knowledgeForm").addEventListener("submit",async e=>{e.preventDefault();try{await api("/knowledge",{method:"POST",body:JSON.stringify({title:byId("knowledgeTitle").value,category:byId("knowledgeCategory").value,source:byId("knowledgeSource").value,sensitivity:byId("knowledgeSensitivity").value,content:byId("knowledgeContent").value})});byId("knowledgeForm").reset();byId("knowledgeCategory").value="general";byId("knowledgeSource").value="owner";toast("Knowledge saved.");await refreshAll();}catch(error){toast(error.message);}});
+byId("knowledgeRows").addEventListener("click",async e=>{const b=e.target.closest('button[data-action="archive-knowledge"]');if(!b)return;try{await api("/knowledge/"+encodeURIComponent(b.dataset.id),{method:"DELETE"});toast("Record archived.");await refreshAll();}catch(error){toast(error.message);}});
+checkSession();
+</script>
+</body>
+</html>
