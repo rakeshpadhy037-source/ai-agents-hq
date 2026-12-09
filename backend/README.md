@@ -21,7 +21,7 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 ## Security notes and remaining gates
 - Passwords use Argon2 via `pwdlib`; plaintext passwords are never persisted.
 - Only SHA-256 digests of random session tokens are stored. Sessions expire and can be revoked.
-- Session cookies are HttpOnly, SameSite=Lax, and Secure automatically in production.
+- Session cookies are HttpOnly, SameSite=Lax, and Secure automatically in production. All owner-authenticated state-changing requests require the CSRF cookie value echoed in the X-CSRF-Token header.
 - Bootstrap requires a secret supplied outside Git and can succeed only once.
 - SQLite is for local development. Configure managed PostgreSQL and versioned migrations before production.
 - Owner login has a database-backed lockout after five failed attempts per hashed email/client-IP key for 15 minutes; add edge-level rate limiting, email-based recovery/verification, security headers, origin/CSRF policy review, and independent security review before public exposure.
