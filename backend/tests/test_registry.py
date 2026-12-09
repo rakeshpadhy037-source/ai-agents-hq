@@ -1,4 +1,42 @@
 """Tests for the fixed agent catalogue and owner-governed knowledge store."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.config import settings
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=test_engine)
+
+    def override_get_db():
+        db = testing_session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(settings, "bootstrap_secret", "test-only-bootstrap-secret")
+    monkeypatch.setattr(settings, "environment", "test")
+    monkeypatch.setattr(settings, "secure_cookies", False)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=test_engine)
+    test_engine.dispose()
+
 from app.agent_catalog import AGENT_CATALOGUE, DEPARTMENTS
 
 
