@@ -1,30 +1,29 @@
 # AI Agents HQ — Backend Foundation (Phase 1)
 
-## Status
-This is an initial FastAPI foundation, not a deployed service. It currently exposes a health endpoint and security primitives. Owner login, account bootstrap, persistent sessions, database migrations, email verification, rate limiting, and permission enforcement are **not implemented yet**.
+## Current status
+The FastAPI foundation now includes one-time owner bootstrap, Argon2 password hashing, database-backed opaque sessions, logout/revocation, and an owner identity endpoint. This is a development foundation, not a production deployment.
 
 ## Local setup
-
 1. Use Python 3.11 or newer.
-2. From this `backend` directory, create a virtual environment: `python -m venv .venv`.
-3. Activate it, then install dependencies: `pip install -r requirements.txt`.
-4. Copy `.env.example` to `.env` if you need to override local settings.
-5. Start the API: `uvicorn app.main:app --reload`.
-6. Check `http://127.0.0.1:8000/health` and API docs at `http://127.0.0.1:8000/docs`.
-7. Run tests with `pytest` from this directory.
+2. From this directory, create and activate a virtual environment.
+3. Install dependencies: `pip install -r requirements.txt`.
+4. Copy `.env.example` to `.env`.
+5. Set a long, random `BOOTSTRAP_SECRET` in the local environment file. Never commit it.
+6. Start the API: `uvicorn app.main:app --reload`.
+7. Use the one-time bootstrap endpoint described below, then log in normally.
+8. Run tests with `pytest`.
 
-## Security decisions
-- Password hashing uses Argon2 through `pwdlib`; plaintext passwords must never be stored or logged.
-- Session tokens are generated as high-entropy opaque values. Persist only `digest_session_token(token)`, never the raw token.
-- No secrets, API keys, owner passwords, or production connection strings belong in Git.
-- The SQLite URL is for local development only. Production database choice and hosting must be reviewed before deployment.
-- Sensitive external actions remain blocked until an explicit owner approval is recorded and validated server-side.
+## Owner setup
+Send `POST /api/v1/auth/bootstrap` once with JSON `{"email":"owner@example.com","password":"at-least-12-characters"}` and header `X-Bootstrap-Secret: <your local secret>`. The first owner is fixed to internal ID 1. Subsequent bootstrap attempts are rejected. Bootstrap also creates a session.
 
-## Next implementation gates
-1. Select and configure the production database; add migrations.
-2. Implement one-time owner bootstrap with a secret supplied outside Git and disabled after first use.
-3. Add persistent, expiring, revocable sessions with secure cookie settings and CSRF protection.
-4. Add login throttling, audit events, account recovery, and automated security tests.
-5. Implement role/permission checks and an approval ledger before enabling agent tools.
+Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOnly session cookie and a separate CSRF cookie. Identity: `GET /api/v1/auth/me`. Logout: `POST /api/v1/auth/logout` with header `X-CSRF-Token` equal to the CSRF cookie value; the session is revoked server-side.
 
-Do not treat the health endpoint or helper functions as a complete authentication system.
+## Security notes and remaining gates
+- Passwords use Argon2 via `pwdlib`; plaintext passwords are never persisted.
+- Only SHA-256 digests of random session tokens are stored. Sessions expire and can be revoked.
+- Session cookies are HttpOnly, SameSite=Lax, and Secure automatically in production.
+- Bootstrap requires a secret supplied outside Git and can succeed only once.
+- SQLite is for local development. Configure managed PostgreSQL and versioned migrations before production.
+- Add distributed login throttling, email-based recovery/verification, security headers, origin/CSRF policy review, and comprehensive automated tests before exposure to the public internet.
+- Sensitive agent actions remain disabled until server-side permissions and explicit owner approval checks are implemented.
+- Never commit `.env`, passwords, tokens, or production database credentials.
