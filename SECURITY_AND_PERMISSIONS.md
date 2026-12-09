@@ -32,10 +32,10 @@ Protect the platform, its data, users, and AI agents through server-enforced, le
 - `POST /api/v1/permissions/grants` — owner creates an exact permission grant.
 - `DELETE /api/v1/permissions/grants/{grant_id}` — owner revokes a grant.
 - `POST /api/v1/permissions/approvals` — owner issues a short-lived approval for a sensitive action.
-- Agent/runtime code must call `app.permission_engine.authorize_action(...)` immediately before executing the action. Do not execute the action if it raises `AuthorizationDenied`.
+- The internal `app.agent_gateway.execute_local_action(...)` path calls the permission engine before invoking a local-only handler. Actor identity must be supplied by a trusted internal runtime, never accepted from an untrusted client.
 
 ## Critical Integration Boundary
-The permission engine and owner management endpoints are implemented, but the future agent tool runner, workflow executor, and external integrations are not yet wired to this service. Until that integration is completed and tested, do not enable agent execution of sensitive actions. UI hiding is not a security boundary; every action must be checked server-side at execution time.
+The permission engine and internal local-only execution gateway are implemented and covered by tests. The gateway is not yet connected to a real agent runtime or public execution endpoint. External side-effect handlers are explicitly blocked in this foundation build, including publishing, messaging, payments, deployment, and external integrations. Do not enable autonomous agent execution until runtime identity, tool registration, and the external-action approval lifecycle are integrated and independently tested. UI hiding is not a security boundary; every action must be checked server-side at execution time.
 
 ## Data Protection and Incident Handling
 - Protect user information and restrict private data to explicitly granted resources.
