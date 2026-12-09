@@ -34,16 +34,17 @@ def client(monkeypatch):
     engine.dispose()
 
 
-def provision_agent(client):
-    owner = client.post(
-        "/api/v1/auth/bootstrap",
-        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
-        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
-    )
-    assert owner.status_code == 201
-    catalogue = client.post("/api/v1/registry/bootstrap")
-    assert catalogue.status_code == 201
-    response = client.post("/api/v1/registry/COS-001/credentials", json={"ttl_days": 2})
+def provision_agent(client, agent_id="COS-001", initialize=True):
+    if initialize:
+        owner = client.post(
+            "/api/v1/auth/bootstrap",
+            json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+            headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+        )
+        assert owner.status_code == 201
+        catalogue = client.post("/api/v1/registry/bootstrap")
+        assert catalogue.status_code == 201
+    response = client.post(f"/api/v1/registry/{agent_id}/credentials", json={"ttl_days": 2})
     assert response.status_code == 201
     return response.json()["credential"]
 
@@ -113,3 +114,53 @@ def test_owner_can_cancel_pending_task_and_agent_cannot_claim_it(client):
     )
     assert claim.status_code == 200
     assert claim.json()["task"] is None
+
+
+def test_commander_delegates_to_direct_report_and_waits_for_child_result(client):
+    commander_token = provision_agent(client, "CMD-001")
+    chief_token = provision_agent(client, "COS-001", initialize=False)
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "CMD-001", "title": "Coordinate platform review",
+        "input_text": "Coordinate a review and return a consolidated result.",
+    })
+    assert created.status_code == 201
+    parent_id = created.json()["task_id"]
+    commander_headers = {"Authorization": f"Bearer {commander_token}"}
+    chief_headers = {"Authorization": f"Bearer {chief_token}"}
+
+    assert client.post("/api/v1/agent-runtime/tasks/claim", headers=commander_headers).json()["task"]["task_id"] == parent_id
+
+    forbidden = client.post(
+        f"/api/v1/agent-runtime/tasks/{parent_id}/delegate",
+        json={"agent_id": "MGR-001", "title": "Skip hierarchy", "input_text": "Not allowed"},
+        headers=commander_headers,
+    )
+    assert forbidden.status_code == 403
+
+    delegated = client.post(
+        f"/api/v1/agent-runtime/tasks/{parent_id}/delegate",
+        json={"agent_id": "COS-001", "title": "Coordinate managers", "input_text": "Coordinate approved work."},
+        headers=commander_headers,
+    )
+    assert delegated.status_code == 201
+    child_id = delegated.json()["task_id"]
+
+    blocked_parent = client.post(
+        f"/api/v1/agent-runtime/tasks/{parent_id}/complete",
+        json={"result_text": "Premature"}, headers=commander_headers,
+    )
+    assert blocked_parent.status_code == 409
+
+    claimed_child = client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers)
+    assert claimed_child.json()["task"]["task_id"] == child_id
+    child_done = client.post(
+        f"/api/v1/agent-runtime/tasks/{child_id}/complete",
+        json={"result_text": "Manager coordination complete."}, headers=chief_headers,
+    )
+    assert child_done.status_code == 200
+
+    parent_done = client.post(
+        f"/api/v1/agent-runtime/tasks/{parent_id}/complete",
+        json={"result_text": "Platform review coordinated."}, headers=commander_headers,
+    )
+    assert parent_done.status_code == 200
