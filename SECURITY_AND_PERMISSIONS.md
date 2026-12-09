@@ -66,6 +66,6 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 - Runtime requests authenticate with an owner-provisioned bearer credential; the server resolves agent identity from the credential hash and registry row. Caller-supplied identity headers or payload claims are not trusted.
 - Only configured/testing/active roles with valid, unexpired, non-revoked credentials can authenticate; paused, retired, and planned roles are rejected.
 - Owners assign tasks to configured roles. Agents can claim only tasks assigned to their own server-derived identity and can finalize only tasks they have claimed.
-- Claim and finalization transitions use conditional database updates to reduce race/replay risks. All task lifecycle transitions are audited.
+- Claim and finalization transitions use conditional database updates to reduce race/replay risks. Owners can cancel pending or claimed tasks; cancellation and all task lifecycle transitions are audited.
 - The task API transports text input and results only. It does not execute model-generated code, call external tools, publish, message, pay, deploy, or delete.
 - A real worker scheduler, model-provider adapter, execution gateway integration, task lease/retry policy, rate limiting, and operational monitoring remain required before describing the agents as autonomous or production-ready.
