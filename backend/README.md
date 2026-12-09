@@ -53,5 +53,6 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - Agent runtime authenticates with Authorization: Bearer <one-time-provisioned-agent-credential>. GET /api/v1/agent-runtime/identity returns server-derived identity; client-supplied agent IDs are ignored.
 - POST /api/v1/agent-runtime/tasks/claim atomically claims the next pending task assigned to that agent.
 - POST /api/v1/agent-runtime/tasks/{task_id}/complete and /fail allow only the assigned authenticated agent to finalize a claimed task. State transitions use conditional database updates to prevent duplicate finalization.
+- Owner-only POST /api/v1/tasks/{task_id}/cancel lets the owner stop pending or claimed work; cancellation is audited and prevents later claim/completion.
 - Task creation, claim, completion, and failure are audit logged. Credentials must be provisioned by the owner and the role must not be paused or retired.
 - This is a task transport and lifecycle API, not an autonomous reasoning engine. A separately configured model provider, worker process, retry/lease policy, monitoring, and deployment are still required. No paid model API is called by this code.
