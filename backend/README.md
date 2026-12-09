@@ -87,3 +87,7 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 ## Login throttling
 - Failed owner logins are counted using a SHA-256 digest of normalized email plus the direct client IP, not raw email/IP fields in the throttle table.
 - Five failures trigger a 15-minute lockout and a Retry-After response. A successful login clears the counter. Deployments behind proxies must configure trusted proxy handling carefully; never trust arbitrary forwarded-IP headers.
+
+
+## Response security headers
+- The API and owner console send nosniff, frame-deny, referrer-policy and restrictive permissions-policy headers. API responses are marked no-store. Production mode adds HSTS; terminate TLS correctly before enabling production mode.
