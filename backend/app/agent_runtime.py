@@ -83,6 +83,31 @@ def list_tasks(
     ]}
 
 
+
+
+@router.post("/tasks/{task_id}/cancel")
+def cancel_task(
+    task_id: str,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner, _ = current
+    task = db.get(AgentTask, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    now = datetime.utcnow()
+    changed = db.execute(update(AgentTask).where(
+        AgentTask.id == task_id,
+        AgentTask.status.in_({"pending", "claimed"}),
+    ).values(status="cancelled", completed_at=now))
+    if changed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Only pending or claimed tasks can be cancelled")
+    db.add(AuditEvent(action="agent_task_cancelled", detail=f"Owner {owner.id} cancelled task {task_id}"))
+    db.commit()
+    return {"task_id": task_id, "status": "cancelled"}
+
+
 @router.get("/agent-runtime/identity")
 def agent_identity(principal: AgentPrincipal = Depends(require_agent)) -> dict[str, str]:
     return {"agent_id": principal.agent_id, "agent_type": principal.agent_type,
