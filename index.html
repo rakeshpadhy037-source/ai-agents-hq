@@ -135,7 +135,7 @@ a{color:var(--accent)}.hidden{display:none!important}
  </main>
 </div>
 <div id="toast" class="toast hidden" role="status"></div>
-<div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal"><div class="page-head"><h2 id="modalTitle">Agent credential</h2><button id="closeModal">Close</button></div><p class="muted">This secret is shown once. Copy it now and store it securely. Do not paste it into chats or commit it to GitHub.</p><div id="modalBody" class="secret"></div><div class="form-actions"><button id="copySecret" class="primary">Copy credential</button></div></div></div>
+<div id="modalBackdrop" class="modal-backdrop hidden"><div class="modal"><div class="page-head"><h2 id="modalTitle">Agent credential</h2><button id="closeModal">Close</button></div><p class="muted">This secret is shown once. Copy it now and store it securely. Do not paste it into chats or commit it to GitHub.</p><div id="modalBody" class="secret"></div><div class="form-actions"><button id="copySecret" class="primary">Copy secret / ID</button></div></div></div>
 <script>
 const API="/api/v1";
 let owner=null, agents=[], tasks=[], knowledge=[], auditEvents=[], grants=[], approvals=[], monitoring={}, currentSecret="";
