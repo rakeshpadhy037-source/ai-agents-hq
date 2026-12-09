@@ -38,3 +38,11 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 - `GET /api/v1/registry` lists roles. `PATCH /api/v1/registry/{agent_id}/status` lets the owner update lifecycle metadata, but refuses activation until trusted runtime identity and execution integration are complete.
 - `POST /api/v1/knowledge`, `GET /api/v1/knowledge`, and `DELETE /api/v1/knowledge/{record_id}` provide an owner-only, source-attributed knowledge store with sensitivity labels and soft archival.
 - Knowledge storage is a foundation, not yet semantic search, embeddings, automatic memory extraction, or multi-agent retrieval.
+
+
+## Trusted agent identity
+The owner-only registry API can provision a one-time-display credential for a registered role:
+- `POST /api/v1/registry/{agent_id}/credentials` with `{"ttl_days":30}`
+- `DELETE /api/v1/registry/{agent_id}/credentials` revokes all credentials for that role.
+
+Only credential hashes are stored. The internal `authenticate_agent_credential` helper resolves a trusted principal from the server-side registry. Provisioning marks a role `configured`, not active. Full runtime middleware and gateway binding remain a subsequent integration task; external side effects remain blocked.
