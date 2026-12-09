@@ -82,3 +82,8 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 ## Monitoring and audit visibility
 - Owner-authenticated monitoring endpoints expose aggregate agent/task status counts and recent audit events. The API caps audit listing to 200 records per request.
 - Audit details are intended for operational review and must never include raw credentials, passwords, session tokens, or provider keys. Retention, export controls, alerting and tamper-resistant log storage remain production hardening tasks.
+
+
+## Owner permission inventory
+- Owner-only read endpoints expose recent permission grants and approval state, including revoked, consumed and expired records.
+- The owner console can create/revoke exact grants and issue short-lived approvals. Approval records alone do not authorize a public endpoint or bypass the execution gateway's external-effect block.
