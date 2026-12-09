@@ -1,11 +1,13 @@
 """AI Agents HQ Phase 1 API with one-time owner bootstrap and sessions."""
 from contextlib import asynccontextmanager
+from pathlib import Path
 from datetime import datetime, timedelta
 import hashlib
 import hmac
 import secrets
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 from typing import Literal
 from sqlalchemy import select
@@ -287,3 +289,8 @@ app.include_router(registry_router)
 
 from app.agent_runtime import router as agent_runtime_router
 app.include_router(agent_runtime_router)
+
+# Serve the owner console from the same origin so session cookies and CSRF work without CORS.
+frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+if frontend_dir.is_dir():
+    app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
