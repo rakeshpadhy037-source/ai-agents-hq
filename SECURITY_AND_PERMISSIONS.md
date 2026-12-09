@@ -77,3 +77,8 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 - The worker is text-only: no browser, shell, code execution, messaging, publishing, payments, or external tool adapters are available. It submits text results only.
 - Treat all task input as untrusted. The worker's system instruction explicitly rejects attempts to override its constraints or request external actions.
 - Provider key rotation, spend limits, provider data-retention review, worker hosting, and operational controls remain owner responsibilities before deployment.
+
+
+## Monitoring and audit visibility
+- Owner-authenticated monitoring endpoints expose aggregate agent/task status counts and recent audit events. The API caps audit listing to 200 records per request.
+- Audit details are intended for operational review and must never include raw credentials, passwords, session tokens, or provider keys. Retention, export controls, alerting and tamper-resistant log storage remain production hardening tasks.
