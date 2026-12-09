@@ -21,7 +21,11 @@ class RegistryStatusInput(BaseModel):
     status: Literal["planned", "configured", "testing", "active", "paused", "retired"]
 
 
-class CredentialInput(BaseModel):\n    ttl_days: int = Field(default=30, ge=1, le=90)\n\n\nclass KnowledgeInput(BaseModel):
+class CredentialInput(BaseModel):
+    ttl_days: int = Field(default=30, ge=1, le=90)
+
+
+class KnowledgeInput(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=50000)
     category: str = Field(default="general", min_length=1, max_length=80)
