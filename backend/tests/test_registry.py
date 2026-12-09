@@ -3,14 +3,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-class CsrfTestClient(TestClient):
-    def request(self, method, url, **kwargs):
-        headers = dict(kwargs.get("headers") or {})
-        csrf = self.cookies.get("aihq_csrf")
-        if csrf and method.upper() not in {"GET", "HEAD", "OPTIONS"}:
-            headers.setdefault("X-CSRF-Token", csrf)
-        kwargs["headers"] = headers
-        return super().request(method, url, **kwargs)
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -41,7 +33,7 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "bootstrap_secret", "test-only-bootstrap-secret")
     monkeypatch.setattr(settings, "environment", "test")
     monkeypatch.setattr(settings, "secure_cookies", False)
-    with CsrfTestClient(app) as test_client:
+    with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)
@@ -57,6 +49,7 @@ def owner_client(client):
         headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
     )
     assert response.status_code == 201
+    client.headers.update({"X-CSRF-Token": client.cookies["aihq_csrf"]})
 
 
 def test_catalogue_has_exact_official_structure():
