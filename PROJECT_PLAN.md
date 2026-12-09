@@ -57,3 +57,9 @@ Phase 7: Deployment and Launch.
 Project repository created.
 Development environment: To be finalized.
 First milestone: Build the project foundation and AI Commander.
+
+
+## Delivery tracking
+- Phase 1 foundation: owner authentication, session lifecycle, audit events, default-deny permission grants, short-lived owner approvals, and local-only execution gateway implemented with passing CI tests.
+- Phase 2 foundation: canonical 108-role catalogue, owner-controlled registry materialization, and owner-governed knowledge records implemented. Chief of Staff and Knowledge Manager are role definitions only; their autonomous runtimes and semantic memory are not yet implemented.
+- Phases 3–7 remain planned and will be delivered incrementally on the dedicated development branch. No production deployment or external autonomous actions are enabled.
