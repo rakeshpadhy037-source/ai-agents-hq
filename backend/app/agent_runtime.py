@@ -1,0 +1,152 @@
+"""Authenticated agent task queue; no arbitrary code or external side effects."""
+from datetime import datetime
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.agent_identity import AgentPrincipal, authenticate_agent_credential
+from app.database import get_db
+from app.models import AgentRegistry, AgentTask, AuditEvent, Owner, OwnerSession
+from app.main import _current_session
+
+router = APIRouter(prefix="/api/v1", tags=["agent-runtime"])
+
+
+def require_agent(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> AgentPrincipal:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Agent bearer credential required")
+    token = authorization[7:].strip()
+    principal = authenticate_agent_credential(db, token)
+    if principal is None:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Agent credential is invalid, expired, revoked, or inactive")
+    db.commit()
+    return principal
+
+
+class TaskCreateInput(BaseModel):
+    agent_id: str = Field(min_length=1, max_length=16)
+    title: str = Field(min_length=1, max_length=200)
+    input_text: str = Field(min_length=1, max_length=50000)
+
+
+class TaskCompleteInput(BaseModel):
+    result_text: str = Field(min_length=1, max_length=50000)
+
+
+class TaskFailInput(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/tasks", status_code=201)
+def create_task(
+    payload: TaskCreateInput,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner, _ = current
+    role = db.get(AgentRegistry, payload.agent_id)
+    if role is None:
+        raise HTTPException(status_code=404, detail="Agent role not found")
+    if role.status not in {"configured", "testing", "active"}:
+        raise HTTPException(status_code=409, detail="Agent must be configured and not paused before receiving tasks")
+    task = AgentTask(
+        id=str(uuid4()), title=payload.title, input_text=payload.input_text,
+        assigned_agent_id=role.agent_id, created_by_owner_id=owner.id,
+        status="pending",
+    )
+    db.add(task)
+    db.add(AuditEvent(action="agent_task_created", detail=f"Owner {owner.id} assigned task {task.id} to {role.agent_id}"))
+    db.commit()
+    return {"task_id": task.id, "status": task.status}
+
+
+@router.get("/tasks")
+def list_tasks(
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    rows = db.scalars(select(AgentTask).order_by(AgentTask.created_at.desc()).limit(200)).all()
+    return {"total": len(rows), "tasks": [
+        {"task_id": row.id, "title": row.title, "agent_id": row.assigned_agent_id,
+         "status": row.status, "result_text": row.result_text,
+         "failure_reason": row.failure_reason, "created_at": row.created_at.isoformat(),
+         "claimed_at": row.claimed_at.isoformat() if row.claimed_at else None,
+         "completed_at": row.completed_at.isoformat() if row.completed_at else None}
+        for row in rows
+    ]}
+
+
+@router.get("/agent-runtime/identity")
+def agent_identity(principal: AgentPrincipal = Depends(require_agent)) -> dict[str, str]:
+    return {"agent_id": principal.agent_id, "agent_type": principal.agent_type,
+            "department": principal.department}
+
+
+@router.post("/agent-runtime/tasks/claim")
+def claim_task(
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    task = db.scalar(select(AgentTask).where(
+        AgentTask.assigned_agent_id == principal.agent_id,
+        AgentTask.status == "pending",
+    ).order_by(AgentTask.created_at).limit(1))
+    if task is None:
+        return {"task": None}
+    now = datetime.utcnow()
+    claimed = db.execute(update(AgentTask).where(
+        AgentTask.id == task.id, AgentTask.status == "pending",
+    ).values(status="claimed", claimed_at=now))
+    if claimed.rowcount != 1:
+        db.rollback()
+        return {"task": None}
+    db.add(AuditEvent(action="agent_task_claimed", detail=f"{principal.agent_id} claimed task {task.id}"))
+    db.commit()
+    db.refresh(task)
+    return {"task": {"task_id": task.id, "title": task.title, "input_text": task.input_text,
+                     "status": task.status}}
+
+
+@router.post("/agent-runtime/tasks/{task_id}/complete")
+def complete_task(
+    task_id: str, payload: TaskCompleteInput,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    task = db.get(AgentTask, task_id)
+    if task is None or task.assigned_agent_id != principal.agent_id:
+        raise HTTPException(status_code=404, detail="Task not found for this agent")
+    if task.status != "claimed":
+        raise HTTPException(status_code=409, detail="Only a claimed task can be completed")
+    task.status = "completed"
+    task.result_text = payload.result_text
+    task.completed_at = datetime.utcnow()
+    db.add(AuditEvent(action="agent_task_completed", detail=f"{principal.agent_id} completed task {task.id}"))
+    db.commit()
+    return {"task_id": task.id, "status": "completed"}
+
+
+@router.post("/agent-runtime/tasks/{task_id}/fail")
+def fail_task(
+    task_id: str, payload: TaskFailInput,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    task = db.get(AgentTask, task_id)
+    if task is None or task.assigned_agent_id != principal.agent_id:
+        raise HTTPException(status_code=404, detail="Task not found for this agent")
+    if task.status != "claimed":
+        raise HTTPException(status_code=409, detail="Only a claimed task can be marked failed")
+    task.status = "failed"
+    task.failure_reason = payload.reason
+    task.completed_at = datetime.utcnow()
+    db.add(AuditEvent(action="agent_task_failed", detail=f"{principal.agent_id} failed task {task.id}: {payload.reason[:200]}"))
+    db.commit()
+    return {"task_id": task.id, "status": "failed"}
