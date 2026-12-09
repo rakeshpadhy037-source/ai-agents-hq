@@ -165,3 +165,17 @@ def test_successful_owner_login_clears_failed_attempt_counter(client):
         assert client.post("/api/v1/auth/login", json={
             "email": payload["email"], "password": "wrong-password"
         }).status_code == 401
+
+
+def test_owner_state_changes_require_matching_csrf_cookie_and_header(client):
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    missing = client.post("/api/v1/registry/bootstrap", headers={"X-CSRF-Token": ""})
+    assert missing.status_code == 403
+    invalid = client.post("/api/v1/registry/bootstrap", headers={"X-CSRF-Token": "not-the-token"})
+    assert invalid.status_code == 403
+    valid = client.post("/api/v1/registry/bootstrap")
+    assert valid.status_code == 201
