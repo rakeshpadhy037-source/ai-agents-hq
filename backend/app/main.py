@@ -172,11 +172,9 @@ def logout(
     response: Response,
     current: tuple[Owner, OwnerSession] = Depends(_current_session),
     x_csrf_token: str | None = Header(default=None),
-    aihq_csrf: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     owner, session = current
-    csrf_cookie = None
     # Header value is compared with the CSRF value held by the session record.
     if not x_csrf_token or not hmac.compare_digest(
         hashlib.sha256(x_csrf_token.encode()).hexdigest(), session.csrf_hash
