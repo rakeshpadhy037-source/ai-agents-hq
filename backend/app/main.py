@@ -7,13 +7,14 @@ import secrets
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
+from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import AuditEvent, Owner, OwnerSession
+from app.models import AuditEvent, Owner, OwnerSession, OwnerApproval, PermissionGrant
 from app.security import (
     create_session_token,
     digest_session_token,
@@ -186,3 +187,91 @@ def logout(
     response.delete_cookie(settings.session_cookie_name, path="/")
     response.delete_cookie("aihq_csrf", path="/")
     return {"status": "logged_out"}
+
+
+
+class PermissionGrantInput(BaseModel):
+    actor_type: Literal["agent", "department_manager"]
+    actor_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
+    action: str = Field(min_length=1, max_length=80, pattern=r"^[a-z][a-z0-9_]*$")
+    resource: str = Field(min_length=1, max_length=255)
+
+
+class OwnerApprovalInput(BaseModel):
+    actor_type: Literal["agent", "department_manager"]
+    actor_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")
+    action: str = Field(min_length=1, max_length=80, pattern=r"^[a-z][a-z0-9_]*$")
+    resource: str = Field(min_length=1, max_length=255)
+    expires_in_minutes: int = Field(default=10, ge=1, le=30)
+
+
+@app.post(f"{settings.api_prefix}/permissions/grants", status_code=201, tags=["owner-permissions"])
+def create_permission_grant(
+    payload: PermissionGrantInput,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, int | str]:
+    owner, _ = current
+    existing = db.scalar(select(PermissionGrant).where(
+        PermissionGrant.actor_type == payload.actor_type,
+        PermissionGrant.actor_id == payload.actor_id,
+        PermissionGrant.action == payload.action,
+        PermissionGrant.resource == payload.resource,
+        PermissionGrant.revoked_at.is_(None),
+    ))
+    if existing:
+        raise HTTPException(status_code=409, detail="This exact permission grant already exists")
+    grant = PermissionGrant(
+        actor_type=payload.actor_type,
+        actor_id=payload.actor_id,
+        action=payload.action,
+        resource=payload.resource,
+        granted_by_owner_id=owner.id,
+    )
+    db.add(grant)
+    _audit(db, "permission_granted",
+           f"Owner {owner.id} granted {payload.actor_type}:{payload.actor_id} {payload.action} {payload.resource}")
+    db.commit()
+    db.refresh(grant)
+    return {"grant_id": grant.id, "status": "granted"}
+
+
+@app.delete(f"{settings.api_prefix}/permissions/grants/{{grant_id}}", tags=["owner-permissions"])
+def revoke_permission_grant(
+    grant_id: int,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner, _ = current
+    grant = db.get(PermissionGrant, grant_id)
+    if not grant or grant.revoked_at is not None:
+        raise HTTPException(status_code=404, detail="Active permission grant not found")
+    grant.revoked_at = datetime.utcnow()
+    _audit(db, "permission_revoked", f"Owner {owner.id} revoked grant {grant_id}")
+    db.commit()
+    return {"status": "revoked"}
+
+
+@app.post(f"{settings.api_prefix}/permissions/approvals", status_code=201, tags=["owner-permissions"])
+def create_owner_approval(
+    payload: OwnerApprovalInput,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    owner, _ = current
+    approval_id = secrets.token_urlsafe(24)
+    approval = OwnerApproval(
+        id=approval_id,
+        actor_type=payload.actor_type,
+        actor_id=payload.actor_id,
+        action=payload.action,
+        resource=payload.resource,
+        approved_by_owner_id=owner.id,
+        expires_at=datetime.utcnow() + timedelta(minutes=payload.expires_in_minutes),
+    )
+    db.add(approval)
+    _audit(db, "owner_approval_issued",
+           f"Owner {owner.id} approved {payload.actor_type}:{payload.actor_id} {payload.action} {payload.resource} for {payload.expires_in_minutes} minutes")
+    db.commit()
+    return {"approval_id": approval_id, "status": "approved",
+            "expires_in_minutes": str(payload.expires_in_minutes)}
