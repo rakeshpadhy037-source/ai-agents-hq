@@ -30,3 +30,11 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 - Authorization, single-use approval consumption, and local handler effects share the caller-owned database transaction; failed local handlers roll back approval consumption.
 - External side effects and integrations are blocked by the gateway. A trusted agent runtime, authenticated agent identity, tool registry, and independently tested external-action workflow are still required before real agents can execute tools.
 - Never commit `.env`, passwords, tokens, or production database credentials.
+
+
+## Registry and knowledge foundation (Phase 2 groundwork)
+- The canonical catalogue defines exactly 108 role records: 1 Commander, 1 Chief of Staff, 1 Knowledge & Memory Manager, 15 department managers, and 90 specialists across 15 departments.
+- `POST /api/v1/registry/bootstrap` materializes the catalogue idempotently for the authenticated owner. It creates planned role records only; it does not start agents.
+- `GET /api/v1/registry` lists roles. `PATCH /api/v1/registry/{agent_id}/status` lets the owner update lifecycle metadata, but refuses activation until trusted runtime identity and execution integration are complete.
+- `POST /api/v1/knowledge`, `GET /api/v1/knowledge`, and `DELETE /api/v1/knowledge/{record_id}` provide an owner-only, source-attributed knowledge store with sensitivity labels and soft archival.
+- Knowledge storage is a foundation, not yet semantic search, embeddings, automatic memory extraction, or multi-agent retrieval.
