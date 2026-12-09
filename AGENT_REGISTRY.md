@@ -53,3 +53,8 @@ Each agent record must contain:
 Registry structure defined.
 Database integration pending.
 Agent activation pending.
+
+
+## Canonical catalogue implementation
+The backend catalogue now materializes all 108 role IDs and validates the exact composition. Fifteen departments each have one manager and six specialist roles. Department names and role definitions are maintained in `backend/app/agent_catalog.py`.
+The database registry stores lifecycle status and version metadata. All entries begin as `planned`; activation is intentionally blocked until trusted runtime identity, tool registration, and execution controls are integrated.
