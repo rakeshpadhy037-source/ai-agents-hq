@@ -24,7 +24,7 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 - Session cookies are HttpOnly, SameSite=Lax, and Secure automatically in production.
 - Bootstrap requires a secret supplied outside Git and can succeed only once.
 - SQLite is for local development. Configure managed PostgreSQL and versioned migrations before production.
-- Add distributed login throttling, email-based recovery/verification, security headers, origin/CSRF policy review, and comprehensive automated tests before exposure to the public internet.
+- Owner login has a database-backed lockout after five failed attempts per hashed email/client-IP key for 15 minutes; add edge-level rate limiting, email-based recovery/verification, security headers, origin/CSRF policy review, and independent security review before public exposure.
 - Permission checks are default-deny and require exact actor/action/resource grants. Sensitive actions additionally require a short-lived, single-use owner approval.
 - Owner-only endpoints manage grants and approvals. The internal `app.agent_gateway.execute_local_action(...)` function checks authorization before calling a local-only handler.
 - Authorization, single-use approval consumption, and local handler effects share the caller-owned database transaction; failed local handlers roll back approval consumption.
@@ -82,3 +82,8 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 ## Permission inventory
 - GET /api/v1/permissions/grants and GET /api/v1/permissions/approvals list the latest owner-visible grant and approval records (up to 200 each).
 - The web console can create/revoke exact permission grants and issue short-lived, one-time approvals for sensitive actions. The existence of a grant or approval does not enable external execution; the gateway still blocks external effects.
+
+
+## Login throttling
+- Failed owner logins are counted using a SHA-256 digest of normalized email plus the direct client IP, not raw email/IP fields in the throttle table.
+- Five failures trigger a 15-minute lockout and a Retry-After response. A successful login clears the counter. Deployments behind proxies must configure trusted proxy handling carefully; never trust arbitrary forwarded-IP headers.
