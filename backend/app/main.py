@@ -105,6 +105,18 @@ def _current_session(
     now = datetime.utcnow()
     if not session or session.revoked_at is not None or session.expires_at <= now:
         raise HTTPException(status_code=401, detail="Session is invalid or expired")
+    if request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        csrf_cookie = request.cookies.get("aihq_csrf")
+        csrf_header = request.headers.get("X-CSRF-Token")
+        if (
+            not csrf_cookie or not csrf_header
+            or not hmac.compare_digest(csrf_cookie, csrf_header)
+            or not hmac.compare_digest(
+                hashlib.sha256(csrf_header.encode("utf-8")).hexdigest(),
+                session.csrf_hash,
+            )
+        ):
+            raise HTTPException(status_code=403, detail="CSRF validation failed")
     owner = db.get(Owner, session.owner_id)
     if not owner:
         raise HTTPException(status_code=401, detail="Owner account unavailable")
