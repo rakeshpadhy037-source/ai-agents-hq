@@ -44,3 +44,10 @@ The permission engine and internal local-only execution gateway are implemented 
 
 ## Remaining Production Gates
 Login throttling, email recovery/verification, security headers, origin/CSRF policy review, versioned migrations, production database configuration, runtime integration, and independent security review remain outstanding. This code is not production-ready.
+
+
+## Registry and knowledge controls
+- The 108-role catalogue is code-owned and count-validated. Owners can materialize it, inspect it, and change non-active lifecycle states.
+- The API rejects an `active` status transition until trusted runtime identity and execution integration are complete. A registry record is a role definition, not a running agent.
+- Registry and knowledge endpoints require an authenticated owner session. Knowledge records retain source labels, sensitivity labels, creator attribution, and soft-archive timestamps.
+- Semantic retrieval, tenant-level data isolation, encryption-at-rest policy, retention automation, and agent-scoped knowledge grants remain future hardening work.
