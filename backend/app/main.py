@@ -284,3 +284,6 @@ def create_owner_approval(
 # accepting caller-supplied owner or agent identities.
 from app.registry import router as registry_router
 app.include_router(registry_router)
+
+from app.agent_runtime import router as agent_runtime_router
+app.include_router(agent_runtime_router)
