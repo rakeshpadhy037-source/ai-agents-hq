@@ -3,14 +3,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 
-class CsrfTestClient(TestClient):
-    def request(self, method, url, **kwargs):
-        headers = dict(kwargs.get("headers") or {})
-        csrf = self.cookies.get("aihq_csrf")
-        if csrf and method.upper() not in {"GET", "HEAD", "OPTIONS"}:
-            headers.setdefault("X-CSRF-Token", csrf)
-        kwargs["headers"] = headers
-        return super().request(method, url, **kwargs)
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -41,7 +33,7 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "bootstrap_secret", "test-only-bootstrap-secret")
     monkeypatch.setattr(settings, "environment", "test")
     monkeypatch.setattr(settings, "secure_cookies", False)
-    with CsrfTestClient(app) as test_client:
+    with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)
@@ -115,6 +107,7 @@ def test_owner_permission_and_approval_lists_are_protected(client):
         json={"email": "owner@example.com", "password": "a-very-long-test-password"},
         headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
     )
+    client.headers.update({"X-CSRF-Token": client.cookies["aihq_csrf"]})
     grant = client.post("/api/v1/permissions/grants", json={
         "actor_type": "agent", "actor_id": "COS-001",
         "action": "summarize", "resource": "document:123",
@@ -173,6 +166,7 @@ def test_owner_state_changes_require_matching_csrf_cookie_and_header(client):
         json={"email": "owner@example.com", "password": "a-very-long-test-password"},
         headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
     )
+    client.headers.update({"X-CSRF-Token": client.cookies["aihq_csrf"]})
     missing = client.post("/api/v1/registry/bootstrap", headers={"X-CSRF-Token": ""})
     assert missing.status_code == 403
     invalid = client.post("/api/v1/registry/bootstrap", headers={"X-CSRF-Token": "not-the-token"})
