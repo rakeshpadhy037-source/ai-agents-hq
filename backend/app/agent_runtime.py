@@ -128,7 +128,7 @@ def cancel_task(
     task_id: str,
     current: tuple[Owner, OwnerSession] = Depends(_current_session),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, str | int]:
     owner, _ = current
     task = db.get(AgentTask, task_id)
     if task is None:
