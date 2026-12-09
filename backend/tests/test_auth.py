@@ -173,3 +173,13 @@ def test_owner_state_changes_require_matching_csrf_cookie_and_header(client):
     assert invalid.status_code == 403
     valid = client.post("/api/v1/registry/bootstrap")
     assert valid.status_code == 201
+
+
+def test_security_response_headers_are_applied(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    api_response = client.get("/api/v1/status")
+    assert api_response.headers["cache-control"] == "no-store"
