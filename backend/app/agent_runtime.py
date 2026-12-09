@@ -1,5 +1,5 @@
 """Authenticated agent task queue; no arbitrary code or external side effects."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -55,7 +55,7 @@ def monitoring_summary(
     task_rows = db.execute(
         select(AgentTask.status, func.count()).group_by(AgentTask.status)
     ).all()
-    since = datetime.utcnow() - __import__("datetime").timedelta(hours=24)
+    since = datetime.utcnow() - timedelta(hours=24)
     recent_events = db.scalar(select(func.count()).select_from(AuditEvent).where(
         AuditEvent.created_at >= since
     )) or 0
