@@ -67,3 +67,13 @@ def test_paused_roles_cannot_authenticate_and_retired_roles_cannot_be_provisione
 def test_credential_lifetime_is_bounded(db):
     with pytest.raises(ValueError, match="between 1 and 90 days"):
         issue_agent_credential(db, agent_id="AGT-001", owner_id=1, ttl_days=365)
+
+
+def test_reprovisioning_rotates_and_invalidates_previous_agent_credential(db):
+    first = issue_agent_credential(db, agent_id="AGT-001", owner_id=1)
+    db.commit()
+    second = issue_agent_credential(db, agent_id="AGT-001", owner_id=1)
+    db.commit()
+    assert first != second
+    assert authenticate_agent_credential(db, first) is None
+    assert authenticate_agent_credential(db, second).agent_id == "AGT-001"
