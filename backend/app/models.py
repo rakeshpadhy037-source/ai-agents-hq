@@ -103,6 +103,8 @@ class AgentTask(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     input_text: Mapped[str] = mapped_column(Text, nullable=False)
     assigned_agent_id: Mapped[str] = mapped_column(ForeignKey("agent_registry.agent_id"), nullable=False, index=True)
+    parent_task_id: Mapped[str | None] = mapped_column(ForeignKey("agent_tasks.id"), nullable=True, index=True)
+    created_by_agent_id: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
     created_by_owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", index=True)
     result_text: Mapped[str | None] = mapped_column(Text, nullable=True)
