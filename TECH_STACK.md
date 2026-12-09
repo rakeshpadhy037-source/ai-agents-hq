@@ -1,64 +1,34 @@
 # AI AGENTS HQ — TECHNOLOGY STACK
 
-## 1. Development Requirements
-- Android phone compatible
-- Free or open-source tools preferred
-- Mobile-friendly development
-- Modular architecture
-- Secure and scalable design
+## Implemented Development Stack
+- Backend: Python 3.12, FastAPI.
+- Data access: SQLAlchemy 2.x.
+- Local database: SQLite by default; database URL is configurable for PostgreSQL.
+- Frontend: responsive HTML, CSS and vanilla JavaScript, served by FastAPI from the same origin.
+- Agent worker: Python async worker using HTTPX and an OpenAI-compatible chat-completions interface; disabled by default.
+- Tests: Pytest and FastAPI TestClient.
+- CI: GitHub Actions backend test workflow.
 
-## 2. Proposed Technology Options
+## Architecture
+- Owner authentication and session security.
+- Canonical 108-role registry.
+- Agent credentials and server-derived principals.
+- Owner-assigned task queue with hierarchical direct-report delegation.
+- Governed knowledge records.
+- Default-deny permission engine and owner approval records.
+- Local-only action gateway.
+- Audit and monitoring APIs.
 
-### Frontend
-- React
-- TypeScript
-- Responsive web interface
+## Configurable / Not Yet Finalized
+- Production PostgreSQL hosting and connection pooling.
+- Versioned schema migrations.
+- AI provider and model selection.
+- Worker hosting and orchestration infrastructure.
+- Event bus, queue broker and workflow scheduler.
+- Secrets manager, backups and observability stack.
 
-### Backend
-- Python
-- FastAPI
-- REST API
-
-### Database
-- PostgreSQL
-- SQLite for local development
-
-### AI Integration
-- Provider-independent AI adapter
-- Support for compatible AI model APIs
-- Secure API key configuration
-
-### Agent Orchestration
-- Python-based agent registry
-- Task queue and workflow manager
-- Department-based coordination
-
-### Version Control
-- Git
-- GitHub
-
-### Testing
-- Pytest
-- API testing
-- Frontend testing
-
-## 3. Infrastructure
-- Prefer free-tier hosting
-- Evaluate deployment limits before selection
-- Keep development and production environments separate
-
-## 4. Security
-- Environment variables for secrets
-- Role-based permissions
-- Human approval for sensitive operations
-- No API keys in public repositories
-
-## 5. Technology Decision Status
-All technologies listed above are proposed options, not final integrations.
-Verify free-tier availability, Android compatibility and service limits before adoption.
-
-## 6. First Implementation
-Build a responsive dashboard and a functional AI Commander prototype.
-
-## 7. Future Expansion
-Support all 15 departments and 90 specialist agent roles without changing the core architecture.
+## Security and Cost
+- No model provider is configured by default.
+- AI_PROVIDER_ENABLED defaults to false.
+- Never enable a paid provider without owner approval, budget controls and data-handling review.
+- No production deployment or public launch has been performed.
