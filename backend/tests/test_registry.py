@@ -1,0 +1,67 @@
+"""Tests for the fixed agent catalogue and owner-governed knowledge store."""
+from app.agent_catalog import AGENT_CATALOGUE, DEPARTMENTS
+
+
+def owner_client(client):
+    response = client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    assert response.status_code == 201
+
+
+def test_catalogue_has_exact_official_structure():
+    assert len(AGENT_CATALOGUE) == 108
+    assert len({item.agent_id for item in AGENT_CATALOGUE}) == 108
+    assert sum(item.agent_type == "commander" for item in AGENT_CATALOGUE) == 1
+    assert sum(item.agent_type == "chief_of_staff" for item in AGENT_CATALOGUE) == 1
+    assert sum(item.agent_type == "knowledge_manager" for item in AGENT_CATALOGUE) == 1
+    assert sum(item.agent_type == "department_manager" for item in AGENT_CATALOGUE) == 15
+    assert sum(item.agent_type == "specialist" for item in AGENT_CATALOGUE) == 90
+    assert len(DEPARTMENTS) == 15
+
+
+def test_registry_requires_owner_and_bootstrap_is_idempotent(client):
+    assert client.get("/api/v1/registry").status_code == 401
+    owner_client(client)
+    first = client.post("/api/v1/registry/bootstrap")
+    assert first.status_code == 201
+    assert first.json()["total_roles"] == 108
+    assert first.json()["inserted"] == 108
+    second = client.post("/api/v1/registry/bootstrap")
+    assert second.status_code == 201
+    assert second.json()["inserted"] == 0
+    listed = client.get("/api/v1/registry")
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 108
+
+
+def test_registry_cannot_mark_agent_active_before_runtime_integration(client):
+    owner_client(client)
+    client.post("/api/v1/registry/bootstrap")
+    response = client.patch("/api/v1/registry/COS-001/status", json={"status": "active"})
+    assert response.status_code == 409
+    paused = client.patch("/api/v1/registry/COS-001/status", json={"status": "paused"})
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "paused"
+
+
+def test_owner_can_create_list_and_archive_knowledge(client):
+    assert client.post("/api/v1/knowledge", json={
+        "title": "Private plan", "content": "Owner-only context"
+    }).status_code == 401
+    owner_client(client)
+    created = client.post("/api/v1/knowledge", json={
+        "title": "Platform principles", "content": "Default deny and owner approval.",
+        "category": "governance", "sensitivity": "confidential"
+    })
+    assert created.status_code == 201
+    record_id = created.json()["id"]
+    listed = client.get("/api/v1/knowledge?category=governance")
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert listed.json()["records"][0]["sensitivity"] == "confidential"
+    archived = client.delete(f"/api/v1/knowledge/{record_id}")
+    assert archived.status_code == 200
+    assert client.get("/api/v1/knowledge").json()["total"] == 0
