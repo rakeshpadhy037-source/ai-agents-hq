@@ -123,11 +123,15 @@ def complete_task(
     task = db.get(AgentTask, task_id)
     if task is None or task.assigned_agent_id != principal.agent_id:
         raise HTTPException(status_code=404, detail="Task not found for this agent")
-    if task.status != "claimed":
+    now = datetime.utcnow()
+    changed = db.execute(update(AgentTask).where(
+        AgentTask.id == task_id,
+        AgentTask.assigned_agent_id == principal.agent_id,
+        AgentTask.status == "claimed",
+    ).values(status="completed", result_text=payload.result_text, completed_at=now))
+    if changed.rowcount != 1:
+        db.rollback()
         raise HTTPException(status_code=409, detail="Only a claimed task can be completed")
-    task.status = "completed"
-    task.result_text = payload.result_text
-    task.completed_at = datetime.utcnow()
     db.add(AuditEvent(action="agent_task_completed", detail=f"{principal.agent_id} completed task {task.id}"))
     db.commit()
     return {"task_id": task.id, "status": "completed"}
@@ -142,11 +146,15 @@ def fail_task(
     task = db.get(AgentTask, task_id)
     if task is None or task.assigned_agent_id != principal.agent_id:
         raise HTTPException(status_code=404, detail="Task not found for this agent")
-    if task.status != "claimed":
+    now = datetime.utcnow()
+    changed = db.execute(update(AgentTask).where(
+        AgentTask.id == task_id,
+        AgentTask.assigned_agent_id == principal.agent_id,
+        AgentTask.status == "claimed",
+    ).values(status="failed", failure_reason=payload.reason, completed_at=now))
+    if changed.rowcount != 1:
+        db.rollback()
         raise HTTPException(status_code=409, detail="Only a claimed task can be marked failed")
-    task.status = "failed"
-    task.failure_reason = payload.reason
-    task.completed_at = datetime.utcnow()
     db.add(AuditEvent(action="agent_task_failed", detail=f"{principal.agent_id} failed task {task.id}: {payload.reason[:200]}"))
     db.commit()
     return {"task_id": task.id, "status": "failed"}
