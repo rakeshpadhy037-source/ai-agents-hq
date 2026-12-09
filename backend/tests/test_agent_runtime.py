@@ -180,3 +180,26 @@ def test_owner_monitoring_and_audit_endpoints_are_protected_and_count_events(cli
     events = client.get("/api/v1/audit-events?limit=20")
     assert events.status_code == 200
     assert events.json()["total"] > 0
+
+
+def test_owner_cancelling_parent_also_cancels_delegated_children(client):
+    commander_token = provision_agent(client, "CMD-001")
+    chief_token = provision_agent(client, "COS-001", initialize=False)
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "CMD-001", "title": "Parent to stop", "input_text": "Delegate this."
+    })
+    parent_id = created.json()["task_id"]
+    commander_headers = {"Authorization": f"Bearer {commander_token}"}
+    chief_headers = {"Authorization": f"Bearer {chief_token}"}
+    client.post("/api/v1/agent-runtime/tasks/claim", headers=commander_headers)
+    delegated = client.post(
+        f"/api/v1/agent-runtime/tasks/{parent_id}/delegate",
+        json={"agent_id": "COS-001", "title": "Child to stop", "input_text": "This must not run."},
+        headers=commander_headers,
+    )
+    assert delegated.status_code == 201
+    cancelled = client.post(f"/api/v1/tasks/{parent_id}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["cancelled_descendants"] == 1
+    child_claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers)
+    assert child_claim.json()["task"] is None
