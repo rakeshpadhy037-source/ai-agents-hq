@@ -1,50 +1,33 @@
 # AI AGENTS HQ — API INTEGRATION
 
 ## Purpose
-Connect the platform with AI models and external services through secure APIs.
+Connect owner workflows, agent task transport and optional AI providers through secure APIs.
 
-## Core Components
-- AI Provider Adapter
-- API Gateway
-- Authentication
-- Request Management
-- Response Processing
-- Error Handling
-- Usage Monitoring
+## Implemented API Components
+- FastAPI owner authentication and CSRF-protected owner mutations.
+- Database-backed owner sessions and login throttling.
+- Exact permission grants and owner approvals.
+- Agent registry, hashed/revocable agent credentials and server-derived runtime identity.
+- Owner task assignment, agent claim/complete/fail, direct-report delegation and cascading owner cancellation.
+- Owner-only monitoring, audit, permission and approval inventory endpoints.
+- Local-only execution gateway; external side effects are blocked.
 
-## AI Provider Support
-The platform should support multiple AI providers through a common interface.
-
-Provider selection must remain configurable.
+## Optional AI Provider Worker
+- `backend/app/worker.py` is an opt-in, text-only worker using an OpenAI-compatible chat-completions endpoint.
+- Provider calls are disabled by default. Enabling them requires explicit environment configuration and may incur charges.
+- The worker has no browser, shell, arbitrary code execution, messaging, publishing, payment or deployment tools.
+- A provider is not configured in this repository and no paid API has been called.
 
 ## API Security
-- Store API keys in secure environment variables.
-- Never expose secrets in frontend code.
-- Validate incoming requests.
-- Apply rate limits.
-- Log API errors without exposing sensitive data.
+- Keep API keys in server-side environment variables or a managed secrets service.
+- Never expose provider keys or agent credentials in frontend code.
+- Validate requests and enforce server-derived agent identity.
+- Require owner CSRF tokens for cookie-authenticated state changes.
+- Use exact permission grants and owner approvals for sensitive operations.
+- Log errors without recording raw credentials or tokens.
 
-## Request Workflow
-1. Receive request.
-2. Validate permissions.
-3. Select configured AI provider.
-4. Send request securely.
-5. Process response.
-6. Return result.
-7. Record usage and errors.
-
-## Reliability
-- Handle timeouts.
-- Handle provider failures.
-- Support retry policies.
-- Provide fallback options when configured.
-
-## Cost Management
-- Track token usage.
-- Monitor free-tier limits.
-- Avoid unnecessary API calls.
-- Require approval before enabling paid services.
-
-## Implementation Status
-Integration design defined.
-API connections pending.
+## Remaining Work
+- Provider-specific adapters, budgets, usage metering and provider data-retention review.
+- Worker hosting, health checks, retry/lease policy and scaling.
+- Workflow scheduling, event delivery and automated Commander orchestration.
+- Edge-level rate limiting, migrations, recovery and production deployment controls.
