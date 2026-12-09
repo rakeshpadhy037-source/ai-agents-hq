@@ -95,3 +95,29 @@ def test_owner_console_is_served_from_same_origin(client):
     assert response.status_code == 200
     assert "AI AGENTS HQ" in response.text
     assert "Owner sign in" in response.text
+
+
+def test_owner_permission_and_approval_lists_are_protected(client):
+    assert client.get("/api/v1/permissions/grants").status_code == 401
+    assert client.get("/api/v1/permissions/approvals").status_code == 401
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    grant = client.post("/api/v1/permissions/grants", json={
+        "actor_type": "agent", "actor_id": "COS-001",
+        "action": "summarize", "resource": "document:123",
+    })
+    assert grant.status_code == 201
+    approval = client.post("/api/v1/permissions/approvals", json={
+        "actor_type": "agent", "actor_id": "COS-001",
+        "action": "publish", "resource": "post:123", "expires_in_minutes": 5,
+    })
+    assert approval.status_code == 201
+    grants = client.get("/api/v1/permissions/grants")
+    approvals = client.get("/api/v1/permissions/approvals")
+    assert grants.json()["total"] == 1
+    assert grants.json()["grants"][0]["action"] == "summarize"
+    assert approvals.json()["total"] == 1
+    assert approvals.json()["approvals"][0]["status"] == "available"
