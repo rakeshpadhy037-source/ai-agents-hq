@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AgentRegistry, KnowledgeRecord, Owner, OwnerSession
+from app.models import AgentRegistry, KnowledgeRecord, Owner, OwnerSession\nfrom app.agent_identity import issue_agent_credential, revoke_agent_credentials
 from app.main import _audit, _current_session
 from app.agent_catalog import AGENT_CATALOGUE
 
@@ -20,7 +20,7 @@ class RegistryStatusInput(BaseModel):
     status: Literal["planned", "configured", "testing", "active", "paused", "retired"]
 
 
-class KnowledgeInput(BaseModel):
+class CredentialInput(BaseModel):\n    ttl_days: int = Field(default=30, ge=1, le=90)\n\n\nclass KnowledgeInput(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=50000)
     category: str = Field(default="general", min_length=1, max_length=80)
@@ -144,3 +144,38 @@ def archive_knowledge_record(
     _audit(db, "knowledge_record_archived", f"Owner {owner.id} archived knowledge record {record_id}")
     db.commit()
     return {"status": "archived"}
+
+
+@router.post("/registry/{agent_id}/credentials", status_code=201)
+def provision_agent_credential(
+    agent_id: str, payload: CredentialInput,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Provision a one-time-display internal credential; never activates the role."""
+    owner, _ = current
+    try:
+        raw_token = issue_agent_credential(
+            db, agent_id=agent_id, owner_id=owner.id, ttl_days=payload.ttl_days
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    _audit(db, "agent_credential_provisioned", f"Owner {owner.id} provisioned credential for {agent_id}")
+    db.commit()
+    return {"agent_id": agent_id, "credential": raw_token,
+            "warning": "Copy this credential now; it will not be shown again."}
+
+
+@router.delete("/registry/{agent_id}/credentials")
+def revoke_agent_credential(
+    agent_id: str,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, int | str]:
+    owner, _ = current
+    if db.get(AgentRegistry, agent_id) is None:
+        raise HTTPException(status_code=404, detail="Agent role not found")
+    revoked = revoke_agent_credentials(db, agent_id=agent_id)
+    _audit(db, "agent_credentials_revoked", f"Owner {owner.id} revoked {revoked} credentials for {agent_id}")
+    db.commit()
+    return {"agent_id": agent_id, "revoked": revoked}
