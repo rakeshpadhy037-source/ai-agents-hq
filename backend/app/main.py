@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, engine, get_db
 from app.models import AuditEvent, Owner, OwnerSession, OwnerApproval, PermissionGrant
+from app.permission_engine import SENSITIVE_ACTIONS
 from app.security import (
     create_session_token,
     digest_session_token,
@@ -259,6 +260,8 @@ def create_owner_approval(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     owner, _ = current
+    if payload.action not in SENSITIVE_ACTIONS:
+        raise HTTPException(status_code=422, detail="Owner approval records are reserved for sensitive actions")
     approval_id = secrets.token_urlsafe(24)
     approval = OwnerApproval(
         id=approval_id,
