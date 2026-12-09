@@ -59,4 +59,13 @@ Login throttling, email recovery/verification, security headers, origin/CSRF pol
 - Credentials are time-limited (1–90 days), revocable, and resolved to agent identity from the server-side registry.
 - Paused, retired, and unprovisioned roles cannot authenticate.
 - Credential provisioning changes a role to `configured`, never `active`.
-- The gateway is still a local-only helper and is not yet wired to a complete HTTP/runtime principal middleware. No external side effects are enabled.
+- The gateway remains local-only and is not yet wired to the task runtime. Bearer-authenticated agent identity and owner-assigned task lifecycle endpoints are implemented; they do not grant tool execution or external side effects.
+
+
+## Authenticated agent task runtime boundary
+- Runtime requests authenticate with an owner-provisioned bearer credential; the server resolves agent identity from the credential hash and registry row. Caller-supplied identity headers or payload claims are not trusted.
+- Only configured/testing/active roles with valid, unexpired, non-revoked credentials can authenticate; paused, retired, and planned roles are rejected.
+- Owners assign tasks to configured roles. Agents can claim only tasks assigned to their own server-derived identity and can finalize only tasks they have claimed.
+- Claim and finalization transitions use conditional database updates to reduce race/replay risks. All task lifecycle transitions are audited.
+- The task API transports text input and results only. It does not execute model-generated code, call external tools, publish, message, pay, deploy, or delete.
+- A real worker scheduler, model-provider adapter, execution gateway integration, task lease/retry policy, rate limiting, and operational monitoring remain required before describing the agents as autonomous or production-ready.
