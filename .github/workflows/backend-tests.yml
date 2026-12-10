@@ -10,10 +10,20 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend-tests.yml"
+  workflow_dispatch:
+
+# Tests need repository read access only; they do not deploy or publish.
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
