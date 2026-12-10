@@ -81,6 +81,7 @@ private fun AgentsHqApp(api: ApiClient) {
     }
 
     Surface(Modifier.fillMaxSize(), color = Ink) {
+      Box(Modifier.fillMaxSize()) {
         if (!signedIn) {
             LoginScreen(
                 baseUrl = baseUrl, onBaseUrl = { baseUrl = it; api.baseUrl = it },
@@ -151,6 +152,7 @@ private fun AgentsHqApp(api: ApiClient) {
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Accent)
+      }
     }
 }
 
