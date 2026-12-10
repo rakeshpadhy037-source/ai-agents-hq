@@ -19,9 +19,8 @@ def upgrade() -> None:
         sa.Column("email", sa.String(length=320), nullable=False),
         sa.Column("password_hash", sa.String(length=512), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.UniqueConstraint("email"),
     )
-    op.create_index("ix_owners_email", "owners", ["email"])
+    op.create_index("ix_owners_email", "owners", ["email"], unique=True)
 
     op.create_table(
         "owner_sessions",
@@ -119,10 +118,9 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(), nullable=False),
         sa.Column("revoked_at", sa.DateTime(), nullable=True),
         sa.Column("last_used_at", sa.DateTime(), nullable=True),
-        sa.UniqueConstraint("token_hash"),
     )
     op.create_index("ix_agent_credentials_agent_id", "agent_credentials", ["agent_id"])
-    op.create_index("ix_agent_credentials_token_hash", "agent_credentials", ["token_hash"])
+    op.create_index("ix_agent_credentials_token_hash", "agent_credentials", ["token_hash"], unique=True)
     op.create_index("ix_agent_credentials_expires_at", "agent_credentials", ["expires_at"])
 
     op.create_table(
