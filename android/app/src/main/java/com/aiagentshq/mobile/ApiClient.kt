@@ -40,13 +40,7 @@ class ApiClient(context: android.content.Context) {
             (parsed.rawPath.isNullOrEmpty() || parsed.rawPath == "/")) {
             "Enter a valid server origin without credentials, a path, query parameters or fragments."
         }
-        val apiPath = URI(path)
-        require(!apiPath.isAbsolute && apiPath.rawAuthority == null &&
-            apiPath.rawPath.startsWith("/") &&
-            apiPath.rawPath.split('/').none { it == ".." } &&
-            apiPath.rawFragment == null) {
-            "Invalid API request path."
-        }
+        validateApiRequestPath(path)
         return URL(base + path)
     }
 
