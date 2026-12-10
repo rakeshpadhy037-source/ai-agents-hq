@@ -47,12 +47,12 @@ class WorkerConfig:
         local_hosts = {"localhost", "127.0.0.1", "::1"}
         if (not api_url.hostname or api_url.username or api_url.password
                 or api_url.query or api_url.fragment
-                or (api_url.scheme != "https" and api_url.hostname not in local_hosts)):
+                or (api_url.scheme not in {"https", "http"} or (api_url.scheme == "http" and api_url.hostname not in local_hosts))):
             raise ValueError("AIHQ_API_BASE_URL must use HTTPS outside localhost and contain no embedded credentials")
         provider_url = urlsplit(self.ai_api_base_url)
         if (not provider_url.hostname or provider_url.username or provider_url.password
                 or provider_url.query or provider_url.fragment
-                or (provider_url.scheme != "https" and provider_url.hostname not in local_hosts)):
+                or (provider_url.scheme not in {"https", "http"} or (provider_url.scheme == "http" and provider_url.hostname not in local_hosts))):
             raise ValueError("AI_API_BASE_URL must use HTTPS outside localhost and contain no embedded credentials")
 
 
