@@ -69,7 +69,7 @@ Edge-level/distributed rate limiting, email recovery/verification, security head
 - Claim and finalization transitions use conditional database updates to reduce race/replay risks. Owners can cancel pending or claimed tasks; cancellation cascades through pending/claimed descendants. Cancellation and all task lifecycle transitions are audited.
 - Agent delegation is restricted to direct reports in the canonical registry hierarchy. Parent tasks cannot be completed until delegated child tasks are completed or owner-cancelled.
 - The task API transports text input and results only. It does not execute model-generated code, call external tools, publish, message, pay, deploy, or delete.
-- A real worker scheduler, model-provider adapter, execution gateway integration, task lease/retry policy, rate limiting, and operational monitoring remain required before describing the agents as autonomous or production-ready.
+- Tasks are claimed with a five-minute lease, renewable only by the authenticated assigned agent through its heartbeat endpoint. Expired leases are recovered when that agent next polls; tasks are retried up to three claims, then marked failed and audited. This bounds automatic recovery but does not provide exactly-once execution: external side effects remain disabled, and any future side-effect integration must use idempotency controls.
 
 
 ## Optional model worker boundary
