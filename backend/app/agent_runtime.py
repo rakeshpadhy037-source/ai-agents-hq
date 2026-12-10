@@ -116,6 +116,8 @@ def list_tasks(
          "status": row.status, "result_text": row.result_text,
          "failure_reason": row.failure_reason, "created_at": row.created_at.isoformat(),
          "claimed_at": row.claimed_at.isoformat() if row.claimed_at else None,
+         "lease_expires_at": row.lease_expires_at.isoformat() if row.lease_expires_at else None,
+         "attempt_count": row.attempt_count, "max_attempts": row.max_attempts,
          "completed_at": row.completed_at.isoformat() if row.completed_at else None}
         for row in rows
     ]}
@@ -210,6 +212,30 @@ def claim_task(
     principal: AgentPrincipal = Depends(require_agent),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
+    now = datetime.utcnow()
+    # Recover expired leases for this agent, with a strict retry ceiling.
+    expired = db.scalars(select(AgentTask).where(
+        AgentTask.assigned_agent_id == principal.agent_id,
+        AgentTask.status == "claimed",
+        AgentTask.lease_expires_at.is_not(None),
+        AgentTask.lease_expires_at <= now,
+    ).order_by(AgentTask.created_at).limit(50)).all()
+    for stale in expired:
+        if stale.attempt_count < stale.max_attempts:
+            stale.status = "pending"
+            stale.claimed_at = None
+            stale.lease_expires_at = None
+            stale.failure_reason = "Previous worker lease expired; task returned to queue."
+            db.add(AuditEvent(action="agent_task_lease_recovered",
+                              detail=f"Expired lease recovered for task {stale.id} (attempt {stale.attempt_count}/{stale.max_attempts})"))
+        else:
+            stale.status = "failed"
+            stale.lease_expires_at = None
+            stale.completed_at = now
+            stale.failure_reason = "Worker lease expired after maximum attempts."
+            db.add(AuditEvent(action="agent_task_lease_exhausted",
+                              detail=f"Task {stale.id} exhausted {stale.max_attempts} worker attempts"))
+    db.flush()
     task = db.scalar(select(AgentTask).where(
         AgentTask.assigned_agent_id == principal.agent_id,
         AgentTask.status == "pending",
@@ -219,7 +245,8 @@ def claim_task(
     now = datetime.utcnow()
     claimed = db.execute(update(AgentTask).where(
         AgentTask.id == task.id, AgentTask.status == "pending",
-    ).values(status="claimed", claimed_at=now))
+    ).values(status="claimed", claimed_at=now, lease_expires_at=now + timedelta(minutes=5),
+             attempt_count=AgentTask.attempt_count + 1))
     if claimed.rowcount != 1:
         db.rollback()
         return {"task": None}
@@ -227,7 +254,28 @@ def claim_task(
     db.commit()
     db.refresh(task)
     return {"task": {"task_id": task.id, "title": task.title, "input_text": task.input_text,
-                     "status": task.status}}
+                     "status": task.status, "attempt_count": task.attempt_count,
+                     "lease_expires_at": task.lease_expires_at.isoformat() if task.lease_expires_at else None}}
+
+
+@router.post("/agent-runtime/tasks/{task_id}/heartbeat")
+def heartbeat_task(
+    task_id: str,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    now = datetime.utcnow()
+    changed = db.execute(update(AgentTask).where(
+        AgentTask.id == task_id,
+        AgentTask.assigned_agent_id == principal.agent_id,
+        AgentTask.status == "claimed",
+        AgentTask.lease_expires_at > now,
+    ).values(lease_expires_at=now + timedelta(minutes=5)))
+    if changed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Task is not actively leased to this agent")
+    db.commit()
+    return {"task_id": task_id, "lease_expires_at": (now + timedelta(minutes=5)).isoformat()}
 
 
 @router.post("/agent-runtime/tasks/{task_id}/complete")
@@ -250,7 +298,7 @@ def complete_task(
         AgentTask.id == task_id,
         AgentTask.assigned_agent_id == principal.agent_id,
         AgentTask.status == "claimed",
-    ).values(status="completed", result_text=payload.result_text, completed_at=now))
+    ).values(status="completed", result_text=payload.result_text, completed_at=now, lease_expires_at=None))
     if changed.rowcount != 1:
         db.rollback()
         raise HTTPException(status_code=409, detail="Only a claimed task can be completed")
@@ -273,7 +321,7 @@ def fail_task(
         AgentTask.id == task_id,
         AgentTask.assigned_agent_id == principal.agent_id,
         AgentTask.status == "claimed",
-    ).values(status="failed", failure_reason=payload.reason, completed_at=now))
+    ).values(status="failed", failure_reason=payload.reason, completed_at=now, lease_expires_at=None))
     if changed.rowcount != 1:
         db.rollback()
         raise HTTPException(status_code=409, detail="Only a claimed task can be marked failed")
