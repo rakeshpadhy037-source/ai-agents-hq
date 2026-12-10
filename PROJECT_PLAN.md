@@ -47,6 +47,7 @@ Total: 108 AI Agent roles.
 ## Verified implementation status
 
 ### Phase 1 — Foundation (substantial foundation implemented; production gates remain)
+- Native Android client foundation added in `android/` with Kotlin, Jetpack Compose, owner sign-in, cookie/CSRF handling, dashboard summary, registry and task views. Android CI build is configured; first build result is pending. No release APK or device validation yet.
 - FastAPI backend, owner bootstrap/login, Argon2 password hashing, opaque database sessions, logout/revocation, CSRF checks on owner mutations, database-backed login lockout, baseline security response headers.
 - Exact permission grants, time-limited single-use owner approvals, audit logging and a local-only execution gateway. External side effects remain blocked.
 - Responsive owner console served from FastAPI on the same origin.
