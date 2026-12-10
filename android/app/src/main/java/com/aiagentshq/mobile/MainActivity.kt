@@ -117,7 +117,7 @@ private fun AgentsHqApp(api: ApiClient) {
                 email = email, onEmail = { email = it },
                 password = password, onPassword = { password = it },
                 bootstrapSecret = bootstrapSecret, onBootstrapSecret = { bootstrapSecret = it },
-                bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; error = "" },
+                bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; if (!it) bootstrapSecret = ""; error = "" },
                 busy = busy, error = error,
                 onLogin = {
                     launchRequest {
