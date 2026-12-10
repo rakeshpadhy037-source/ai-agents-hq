@@ -67,7 +67,7 @@ private fun AgentsHqApp(api: ApiClient) {
         }
     }
 
-    fun refreshAll() = launchRequest {
+    suspend fun refreshAllData() {
         val results = withContext(Dispatchers.IO) {
             Triple(api.summary(), api.agents(), api.tasks())
         }
@@ -79,6 +79,8 @@ private fun AgentsHqApp(api: ApiClient) {
             (0 until a.length()).map { a.getJSONObject(it) }
         } ?: emptyList()
     }
+
+    fun refreshAll() { launchRequest { refreshAllData() } }
 
     Surface(Modifier.fillMaxSize(), color = Ink) {
       Box(Modifier.fillMaxSize()) {
@@ -94,7 +96,7 @@ private fun AgentsHqApp(api: ApiClient) {
                             .also { ownerEmail = it.optString("email", email) }
                         password = ""
                         signedIn = true
-                        refreshAll()
+                        refreshAllData()
                     }
                 }
             )
@@ -121,7 +123,7 @@ private fun AgentsHqApp(api: ApiClient) {
                             launchRequest {
                                 val r = withContext(Dispatchers.IO) { api.bootstrapRegistry() }
                                 notice = "108-role catalogue ready. Added ${r.optInt("inserted")} roles."
-                                refreshAll()
+                                refreshAllData()
                             }
                         })
                     1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
