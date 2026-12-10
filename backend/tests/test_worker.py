@@ -70,3 +70,32 @@ def test_worker_retry_delay_uses_bounded_exponential_backoff():
     assert retry_delay(3, 3, 30) == 12
     assert retry_delay(10, 3, 30) == 30
     assert retry_delay(0, 0, 0) == 0.5
+
+
+
+def test_worker_rejects_remote_http_endpoints_before_sending_credentials():
+    config = WorkerConfig(
+        api_base_url="http://api.example.com/api/v1",
+        agent_credential="test-agent-token",
+        expected_agent_id="COS-001",
+        ai_provider_enabled=True,
+        ai_api_base_url="https://provider.example/v1",
+        ai_api_key="test-key",
+        ai_model="test-model",
+    )
+    with pytest.raises(ValueError, match="AIHQ_API_BASE_URL must use HTTPS"):
+        config.validate()
+
+
+def test_worker_rejects_remote_http_ai_provider_endpoint():
+    config = WorkerConfig(
+        api_base_url="http://127.0.0.1:8000/api/v1",
+        agent_credential="test-agent-token",
+        expected_agent_id="COS-001",
+        ai_provider_enabled=True,
+        ai_api_base_url="http://provider.example/v1",
+        ai_api_key="test-key",
+        ai_model="test-model",
+    )
+    with pytest.raises(ValueError, match="AI_API_BASE_URL must use HTTPS"):
+        config.validate()
