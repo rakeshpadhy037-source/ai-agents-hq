@@ -57,5 +57,10 @@ Sensitive actions require human approval.
 No agent may perform unauthorized external actions.
 
 ## Implementation Status
-Task management structure defined.
-Backend integration pending.
+Backend task management is implemented for the bounded agent runtime.
+- Owners can create, list and cancel tasks assigned to registered roles.
+- Authenticated agents can claim, heartbeat, complete, fail and delegate tasks.
+- Claims use five-minute renewable leases and a three-attempt ceiling with expired-lease recovery.
+- Delegation is enforced against the canonical direct-report hierarchy.
+- Parent completion is blocked while child tasks are unresolved; owner cancellation cascades to pending/claimed descendants.
+- Priority levels, deadlines, review queues and a general workflow scheduler are not yet implemented.
