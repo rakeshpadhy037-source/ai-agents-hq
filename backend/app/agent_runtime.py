@@ -405,7 +405,10 @@ def create_commander_plan(
         raise HTTPException(status_code=409, detail="Bootstrap the canonical agent registry first")
     if commander.status not in {"configured", "testing", "active"}:
         raise HTTPException(status_code=409, detail="Configure the AI Commander credential before queueing plans")
-    goal = payload.goal.strip()\n    if len(goal) < 10:\n        raise HTTPException(status_code=422, detail="Goal must contain at least 10 non-whitespace characters")\n    plan = _build_commander_plan(goal, db)
+    goal = payload.goal.strip()
+    if len(goal) < 10:
+        raise HTTPException(status_code=422, detail="Goal must contain at least 10 non-whitespace characters")
+    plan = _build_commander_plan(goal, db)
     serialized = __import__("json").dumps(plan, ensure_ascii=False, separators=(",", ":"))
     task = AgentTask(
         id=str(uuid4()),
@@ -434,7 +437,7 @@ def get_commander_plan(
     """Return the lifecycle and result of an owner's Commander planning task."""
     owner, _ = current
     task = db.get(AgentTask, task_id)
-    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\\n"
+    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n"
     if (task is None or task.assigned_agent_id != "CMD-001"
             or task.created_by_owner_id != owner.id or not task.input_text.startswith(prefix)):
         raise HTTPException(status_code=404, detail="Commander plan not found")
