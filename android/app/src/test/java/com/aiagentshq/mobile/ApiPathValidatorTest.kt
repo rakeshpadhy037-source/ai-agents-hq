@@ -1,5 +1,6 @@
 package com.aiagentshq.mobile
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -47,4 +48,20 @@ class ApiPathValidatorTest {
             validateApiRequestPath("/api/%zz")
         }
     }
+    @Test
+    fun encodesSafeDynamicPathSegments() {
+        assertEquals("agent-123", encodeApiPathSegment("agent-123"))
+        assertEquals("name%20with%20spaces", encodeApiPathSegment("name with spaces"))
+        assertEquals("a%3Fb%23c", encodeApiPathSegment("a?b#c"))
+    }
+
+    @Test
+    fun rejectsEmptyAndPathInjectingIdentifiers() {
+        listOf("", " ", ".", "..", "a/b", "a\\\\b").forEach { value ->
+            assertThrows(IllegalArgumentException::class.java) {
+                encodeApiPathSegment(value)
+            }
+        }
+    }
+
 }
