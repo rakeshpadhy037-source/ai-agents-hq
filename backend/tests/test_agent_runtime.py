@@ -583,3 +583,21 @@ def test_knowledge_manager_lexical_search_is_bounded_and_filters_nonconfidential
     assert too_many.status_code == 422
     too_short = client.get("/api/v1/agent-runtime/knowledge?q=x", headers=headers)
     assert too_short.status_code == 422
+
+
+
+def test_knowledge_manager_search_treats_sql_wildcards_as_literal_text(client):
+    token = provision_agent(client, "KMM-001")
+    for title in ["Policy with 100% target", "General operating policy"]:
+        created = client.post("/api/v1/knowledge", json={
+            "title": title, "content": "Internal note.",
+            "category": "operations", "sensitivity": "public",
+        })
+        assert created.status_code == 201
+    response = client.get(
+        "/api/v1/agent-runtime/knowledge?q=%25",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["records"][0]["title"] == "Policy with 100% target"
