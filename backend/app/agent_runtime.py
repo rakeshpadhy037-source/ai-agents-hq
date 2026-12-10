@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.agent_identity import AgentPrincipal, authenticate_agent_credential
 from app.database import get_db
-from app.models import AgentRegistry, AgentTask, AuditEvent, Owner, OwnerSession
+from app.models import AgentRegistry, AgentTask, AuditEvent, KnowledgeRecord, Owner, OwnerSession
 from app.main import _current_session
 
 router = APIRouter(prefix="/api/v1", tags=["agent-runtime"])
@@ -175,6 +175,97 @@ def cancel_task(
 def agent_identity(principal: AgentPrincipal = Depends(require_agent)) -> dict[str, str]:
     return {"agent_id": principal.agent_id, "agent_type": principal.agent_type,
             "department": principal.department}
+
+
+@router.get("/agent-runtime/coordination/{parent_task_id}")
+def chief_of_staff_coordination(
+    parent_task_id: str,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Let the Chief of Staff inspect only its actively leased task and direct child work."""
+    if principal.agent_id != "COS-001" or principal.agent_type != "chief_of_staff":
+        raise HTTPException(status_code=403, detail="Chief of Staff role required")
+    now = datetime.utcnow()
+    parent = db.get(AgentTask, parent_task_id)
+    if (parent is None or parent.assigned_agent_id != "COS-001"
+            or parent.status != "claimed" or parent.lease_expires_at is None
+            or parent.lease_expires_at <= now):
+        raise HTTPException(status_code=404, detail="Actively leased Chief of Staff task not found")
+    children = db.scalars(
+        select(AgentTask).where(
+            AgentTask.parent_task_id == parent.id,
+            AgentTask.created_by_owner_id == parent.created_by_owner_id,
+        ).order_by(AgentTask.created_at, AgentTask.id).limit(100)
+    ).all()
+    db.add(AuditEvent(
+        action="chief_of_staff_coordination_viewed",
+        detail=f"COS-001 inspected {len(children)} direct child tasks under {parent.id}",
+    ))
+    db.commit()
+    return {
+        "parent_task_id": parent.id,
+        "parent_status": parent.status,
+        "direct_reports": [
+            {
+                "task_id": child.id,
+                "agent_id": child.assigned_agent_id,
+                "title": child.title,
+                "status": child.status,
+                "result_text": child.result_text,
+                "failure_reason": child.failure_reason,
+                "attempt_count": child.attempt_count,
+                "max_attempts": child.max_attempts,
+            }
+            for child in children
+        ],
+        "counts": {
+            "total": len(children),
+            "completed": sum(child.status == "completed" for child in children),
+            "failed": sum(child.status == "failed" for child in children),
+            "open": sum(child.status not in {"completed", "failed", "cancelled"} for child in children),
+        },
+        "delegation_policy": "Existing task delegation endpoint enforces canonical direct reports only.",
+    }
+
+
+@router.get("/agent-runtime/knowledge")
+def knowledge_manager_read(
+    category: str | None = None,
+    principal: AgentPrincipal = Depends(require_agent),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Read-only, non-confidential knowledge access for the Knowledge Manager role."""
+    if principal.agent_id != "KMM-001" or principal.agent_type != "knowledge_manager":
+        raise HTTPException(status_code=403, detail="Knowledge Manager role required")
+    query = select(KnowledgeRecord).where(
+        KnowledgeRecord.archived_at.is_(None),
+        KnowledgeRecord.sensitivity.in_({"public", "internal"}),
+    ).order_by(KnowledgeRecord.created_at.desc(), KnowledgeRecord.id.desc())
+    if category:
+        query = query.where(KnowledgeRecord.category == category)
+    rows = db.scalars(query.limit(100)).all()
+    db.add(AuditEvent(
+        action="knowledge_manager_read",
+        detail=f"KMM-001 read {len(rows)} non-confidential knowledge records",
+    ))
+    db.commit()
+    return {
+        "total": len(rows),
+        "access": "read_only_non_confidential",
+        "records": [
+            {
+                "id": row.id,
+                "title": row.title,
+                "content": row.content,
+                "category": row.category,
+                "source": row.source,
+                "sensitivity": row.sensitivity,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in rows
+        ],
+    }
 
 
 @router.post("/agent-runtime/tasks/{parent_task_id}/delegate", status_code=201)
