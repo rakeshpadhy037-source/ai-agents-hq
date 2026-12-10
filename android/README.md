@@ -11,7 +11,7 @@ Native Android application using Kotlin, Jetpack Compose and Material 3.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
 - Owner Knowledge tab to search/review active records and create records with public/internal/confidential sensitivity.
 - Knowledge search is bounded to 100 records per request; owner access may view confidential active records.
-- Backend URL can be entered on the sign-in screen. Hosted backends must use HTTPS. On first setup, enter the bootstrap secret configured by the server operator as `AIHQ_BOOTSTRAP_SECRET`; the app does not generate or store this server secret.
+- Backend URL can be entered and tested with the unauthenticated `/health` endpoint on the sign-in screen. Hosted backends must use HTTPS. On first setup, enter the bootstrap secret configured by the server operator as `AIHQ_BOOTSTRAP_SECRET`; the app does not generate or store this server secret.
 - No password or agent credential is persisted by the client.
 
 ## Build
