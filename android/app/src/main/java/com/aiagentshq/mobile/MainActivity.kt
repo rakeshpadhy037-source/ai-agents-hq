@@ -51,6 +51,8 @@ private fun AgentsHqApp(api: ApiClient) {
     var baseUrl by remember { mutableStateOf(api.baseUrl) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var bootstrapSecret by remember { mutableStateOf("") }
+    var bootstrapMode by remember { mutableStateOf(false) }
     var signedIn by remember { mutableStateOf(false) }
     var ownerEmail by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(0) }
@@ -114,12 +116,27 @@ private fun AgentsHqApp(api: ApiClient) {
                 baseUrl = baseUrl, onBaseUrl = { baseUrl = it; api.baseUrl = it },
                 email = email, onEmail = { email = it },
                 password = password, onPassword = { password = it },
+                bootstrapSecret = bootstrapSecret, onBootstrapSecret = { bootstrapSecret = it },
+                bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; error = "" },
                 busy = busy, error = error,
                 onLogin = {
                     launchRequest {
                         withContext(Dispatchers.IO) { api.login(email, password); api.owner() }
                             .also { ownerEmail = it.optString("email", email) }
                         password = ""
+                        signedIn = true
+                        refreshAllData()
+                    }
+                },
+                onBootstrap = {
+                    launchRequest {
+                        withContext(Dispatchers.IO) {
+                            api.bootstrapOwner(email, password, bootstrapSecret)
+                            api.owner()
+                        }.also { ownerEmail = it.optString("email", email) }
+                        password = ""
+                        bootstrapSecret = ""
+                        bootstrapMode = false
                         signedIn = true
                         refreshAllData()
                     }
@@ -278,7 +295,9 @@ private fun LoginScreen(
     baseUrl: String, onBaseUrl: (String) -> Unit,
     email: String, onEmail: (String) -> Unit,
     password: String, onPassword: (String) -> Unit,
-    busy: Boolean, error: String, onLogin: () -> Unit
+    bootstrapSecret: String, onBootstrapSecret: (String) -> Unit,
+    bootstrapMode: Boolean, onBootstrapMode: (Boolean) -> Unit,
+    busy: Boolean, error: String, onLogin: () -> Unit, onBootstrap: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -294,14 +313,26 @@ private fun LoginScreen(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Owner email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(password, onPassword, Modifier.fillMaxWidth(), label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        OutlinedTextField(password, onPassword, Modifier.fillMaxWidth(), label = { Text(if (bootstrapMode) "Create owner password (12+ characters)" else "Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        if (bootstrapMode) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(bootstrapSecret, onBootstrapSecret, Modifier.fillMaxWidth(), label = { Text("One-time server bootstrap secret") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        }
         if (error.isNotBlank()) { Spacer(Modifier.height(10.dp)); MessageBanner(error, true) }
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onLogin, enabled = !busy && baseUrl.isNotBlank() && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(if (busy) "Connecting..." else "Secure sign in", fontWeight = FontWeight.Bold)
+        Button(
+            onClick = if (bootstrapMode) onBootstrap else onLogin,
+            enabled = !busy && baseUrl.isNotBlank() && email.isNotBlank() && password.isNotBlank() &&
+                (!bootstrapMode || (password.length >= 12 && bootstrapSecret.isNotBlank())),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Text(if (busy) "Connecting..." else if (bootstrapMode) "Create owner account" else "Secure sign in", fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(12.dp))
-        Text("No credentials are saved by this app. Use HTTPS for hosted servers.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { onBootstrapMode(!bootstrapMode) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+            Text(if (bootstrapMode) "Already initialized? Sign in" else "First-time setup? Create owner account", color = Accent)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("The bootstrap secret is supplied by your server administrator. It is used only once and is not saved. Hosted servers require HTTPS.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
