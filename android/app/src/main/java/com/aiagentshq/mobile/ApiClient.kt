@@ -103,6 +103,12 @@ class ApiClient(context: android.content.Context) {
             .put("title", title.trim()).put("content", content.trim())
             .put("category", category.trim()).put("sensitivity", sensitivity)
     )
+    fun provisionCredential(agentId: String, ttlDays: Int = 30) = request(
+        "/api/v1/registry/${agentId}/credentials", "POST", JSONObject().put("ttl_days", ttlDays)
+    )
+    fun updateAgentStatus(agentId: String, status: String) = request(
+        "/api/v1/registry/${agentId}/status", "PATCH", JSONObject().put("status", status)
+    )
     fun createTask(agentId: String, title: String, inputText: String) = request(
         "/api/v1/tasks", "POST",
         JSONObject().put("agent_id", agentId.trim())
