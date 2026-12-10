@@ -71,5 +71,10 @@ Build:
 - Knowledge update history
 
 ## 10. Current Status
-Specification created.
-Functional implementation: Pending.
+Specification and governed knowledge API implementation.
+- Owners can create, list, search and archive knowledge records; owner search can include confidential active records.
+- `KMM-001` has an authenticated, read-only retrieval endpoint with lexical search and category filtering.
+- Agent retrieval is limited to active public/internal records; confidential and archived records are excluded.
+- Reads are audited and results are bounded to 100 records per request.
+- The native Android owner app includes a Knowledge tab to search, review and create records with public/internal/confidential sensitivity.
+- Semantic/vector retrieval, embeddings, automatic memory extraction, per-agent memory spaces, deduplication and retention automation remain unimplemented.
