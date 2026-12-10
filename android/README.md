@@ -11,7 +11,9 @@ Native Android application using Kotlin, Jetpack Compose and Material 3.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
 - Owner Knowledge tab to search/review active records and create records with public/internal/confidential sensitivity.
 - Knowledge search is bounded to 100 records per request; owner access may view confidential active records.
+- The sign-in screen includes an unauthenticated `/health` connection check. A successful result confirms API reachability only; it does not authenticate the owner or verify protected endpoints.
 - Backend URL can be entered and tested with the unauthenticated `/health` endpoint on the sign-in screen. Hosted backends must use HTTPS. On first setup, enter the bootstrap secret configured by the server operator as `AIHQ_BOOTSTRAP_SECRET`; the app does not generate or store this server secret.
+- Sign-in and first-run setup screens scroll and account for the on-screen keyboard on smaller phones.
 - No password or agent credential is persisted by the client.
 
 ## Build
@@ -20,6 +22,8 @@ Requirements: Android SDK 35 and JDK 17. From this directory:
 ```bash
 gradle assembleDebug
 ```
+
+The GitHub Actions Android workflow runs this debug build when files under `android/**` or the workflow itself change on `phase-1-foundation`. A successful run uploads `ai-agents-hq-debug-apk`. CI success proves compilation and packaging only; it does not replace installation, sign-in or physical-device testing.
 
 The debug manifest permits HTTP only to support local development. The release manifest blocks cleartext HTTP. For a physical phone, use a publicly reachable HTTPS backend URL; emulator-only `http://10.0.2.2:8000` works in debug builds.
 
