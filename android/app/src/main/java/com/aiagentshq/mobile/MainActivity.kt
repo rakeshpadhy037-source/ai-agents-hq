@@ -362,14 +362,29 @@ private fun AgentsScreen(
 ) {
     var confirmAgentId by remember { mutableStateOf("") }
     var revokeAgentId by remember { mutableStateOf("") }
+    var filterQuery by remember { mutableStateOf("") }
+    val visibleAgents = agents.filter { agent ->
+        val haystack = listOf(
+            agent.optString("agent_id"), agent.optString("name"),
+            agent.optString("department"), agent.optString("status"),
+            agent.optString("reports_to")
+        ).joinToString(" ").lowercase()
+        haystack.contains(filterQuery.trim().lowercase())
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column { Text("Agent directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${agents.size} registered roles", color = Muted) }
+            Column { Text("Agent directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${visibleAgents.size} of ${agents.size} registered roles", color = Muted) }
             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
         }
         if (agents.isEmpty()) Text("Initialize the 108-role catalogue from Home first.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        OutlinedTextField(
+            value = filterQuery, onValueChange = { filterQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search agents, departments or status") },
+            singleLine = true
+        )
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(agents) { agent ->
+            items(visibleAgents) { agent ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
