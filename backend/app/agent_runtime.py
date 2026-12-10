@@ -470,7 +470,7 @@ def get_commander_plan_workflow(
     """Return an owner-scoped delegation tree and deterministic result roll-up."""
     owner, _ = current
     root = db.get(AgentTask, task_id)
-    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\\n"
+    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n"
     if (root is None or root.assigned_agent_id != "CMD-001"
             or root.created_by_owner_id != owner.id or not root.input_text.startswith(prefix)):
         raise HTTPException(status_code=404, detail="Commander plan not found")
