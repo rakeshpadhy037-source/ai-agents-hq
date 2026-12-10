@@ -101,6 +101,23 @@ class ApiClient(context: android.content.Context) {
     fun summary() = request("/api/v1/monitoring/summary")
     fun permissionGrants() = request("/api/v1/permissions/grants")
     fun ownerApprovals() = request("/api/v1/permissions/approvals")
+    fun createPermissionGrant(actorType: String, actorId: String, action: String, resource: String) = request(
+        "/api/v1/permissions/grants", "POST", JSONObject()
+            .put("actor_type", actorType).put("actor_id", actorId.trim())
+            .put("action", action.trim()).put("resource", resource.trim())
+    )
+    fun revokePermissionGrant(grantId: Int) = request(
+        "/api/v1/permissions/grants/${grantId}", "DELETE"
+    )
+    fun createOwnerApproval(
+        actorType: String, actorId: String, action: String, resource: String,
+        expiresInMinutes: Int = 10
+    ) = request(
+        "/api/v1/permissions/approvals", "POST", JSONObject()
+            .put("actor_type", actorType).put("actor_id", actorId.trim())
+            .put("action", action.trim()).put("resource", resource.trim())
+            .put("expires_in_minutes", expiresInMinutes)
+    )
     fun auditEvents() = request("/api/v1/audit-events")
     fun agents() = request("/api/v1/registry")
     fun tasks() = request("/api/v1/tasks")
