@@ -332,3 +332,89 @@ def fail_task(
     db.add(AuditEvent(action="agent_task_failed", detail=f"{principal.agent_id} failed task {task.id}: {payload.reason[:200]}"))
     db.commit()
     return {"task_id": task.id, "status": "failed"}
+
+
+class CommanderPlanInput(BaseModel):
+    goal: str = Field(min_length=10, max_length=10000)
+
+
+def _build_commander_plan(goal: str, db: Session) -> dict[str, object]:
+    """Create a deterministic, non-executing plan draft from the canonical registry."""
+    normalized = goal.casefold()
+    routing = [
+        (("security", "permission", "auth", "credential", "privacy", "threat"), "Security & Risk"),
+        (("build", "code", "api", "database", "mobile", "app", "bug", "test"), "Engineering"),
+        (("research", "market", "competitor", "trend", "analyse", "analyze"), "Research & Intelligence"),
+        (("budget", "cost", "revenue", "earning", "finance", "payment"), "Finance"),
+        (("brand", "marketing", "campaign", "social media", "audience"), "Marketing"),
+        (("design", "ux", "ui", "interface", "accessibility"), "Design & UX"),
+        (("legal", "compliance", "policy", "regulation"), "Legal & Compliance"),
+    ]
+    selected_department = next(
+        (department for keywords, department in routing if any(word in normalized for word in keywords)),
+        None,
+    )
+    manager = None
+    if selected_department:
+        manager = db.scalar(select(AgentRegistry).where(
+            AgentRegistry.agent_type == "department_manager",
+            AgentRegistry.department == selected_department,
+        ))
+    chief = db.get(AgentRegistry, "COS-001")
+    coordinator = manager if manager and manager.status in {"configured", "testing", "active"} else chief
+    steps = [
+        {"step": 1, "name": "Scope and acceptance criteria", "owner": "CMD-001",
+         "detail": "Break the goal into bounded deliverables and identify missing inputs."},
+        {"step": 2, "name": "Coordinate specialist work",
+         "owner": coordinator.agent_id if coordinator and coordinator.status in {"configured", "testing", "active"} else None,
+         "detail": "Route suitable work through the configured reporting hierarchy; do not bypass direct reports."},
+        {"step": 3, "name": "Review and consolidate", "owner": "CMD-001",
+         "detail": "Check evidence, unresolved risks, and completion criteria before reporting to the owner."},
+    ]
+    return {
+        "plan_version": 1,
+        "planning_mode": "deterministic_draft",
+        "autonomous_reasoning": False,
+        "goal": goal,
+        "suggested_department": selected_department,
+        "steps": steps,
+        "guardrails": [
+            "This is a draft plan, not proof that any agent has executed work.",
+            "No external messages, publishing, purchases, payments, deployments, or account changes.",
+            "Sensitive actions require explicit owner permission and a matching time-limited approval.",
+            "Only configured agents may receive tasks; delegation must follow direct-report relationships.",
+        ],
+    }
+
+
+@router.post("/commander/plan", status_code=201)
+def create_commander_plan(
+    payload: CommanderPlanInput,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Draft a bounded plan and queue it for the configured Commander; never executes it."""
+    owner, _ = current
+    commander = db.get(AgentRegistry, "CMD-001")
+    if commander is None:
+        raise HTTPException(status_code=409, detail="Bootstrap the canonical agent registry first")
+    if commander.status not in {"configured", "testing", "active"}:
+        raise HTTPException(status_code=409, detail="Configure the AI Commander credential before queueing plans")
+    plan = _build_commander_plan(payload.goal.strip(), db)
+    serialized = __import__("json").dumps(plan, ensure_ascii=False, separators=(",", ":"))
+    task = AgentTask(
+        id=str(uuid4()),
+        title=("Plan: " + payload.goal.strip())[:200],
+        input_text="Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n" + serialized,
+        assigned_agent_id="CMD-001",
+        created_by_owner_id=owner.id,
+        status="pending",
+    )
+    db.add(task)
+    db.add(AuditEvent(
+        action="commander_plan_queued",
+        detail=f"Owner {owner.id} queued deterministic plan task {task.id} for CMD-001",
+    ))
+    db.commit()
+    return {"task_id": task.id, "status": "queued_for_commander",
+            "plan": plan, "execution_started": False}
