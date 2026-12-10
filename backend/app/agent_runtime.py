@@ -1,5 +1,6 @@
 """Authenticated agent task queue; no arbitrary code or external side effects."""
 from datetime import datetime, timedelta
+import re
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -342,7 +343,7 @@ def _build_commander_plan(goal: str, db: Session) -> dict[str, object]:
     """Create a deterministic, non-executing plan draft from the canonical registry."""
     normalized = goal.casefold()
     routing = [
-        (("security", "permission", "auth", "credential", "privacy", "threat"), "Security & Risk"),
+        (("security", "permission", "auth", "authentication", "credential", "privacy", "threat"), "Security & Risk"),
         (("build", "code", "api", "database", "mobile", "app", "bug", "test"), "Engineering"),
         (("research", "market", "competitor", "trend", "analyse", "analyze"), "Research & Intelligence"),
         (("budget", "cost", "revenue", "earning", "finance", "payment"), "Finance"),
@@ -351,7 +352,7 @@ def _build_commander_plan(goal: str, db: Session) -> dict[str, object]:
         (("legal", "compliance", "policy", "regulation"), "Legal & Compliance"),
     ]
     selected_department = next(
-        (department for keywords, department in routing if any(word in normalized for word in keywords)),
+        (department for keywords, department in routing if any(\n            re.search(r"(?<!\\w)" + re.escape(word) + r"(?!\\w)", normalized)\n            for word in keywords\n        )),
         None,
     )
     manager = None
@@ -400,11 +401,11 @@ def create_commander_plan(
         raise HTTPException(status_code=409, detail="Bootstrap the canonical agent registry first")
     if commander.status not in {"configured", "testing", "active"}:
         raise HTTPException(status_code=409, detail="Configure the AI Commander credential before queueing plans")
-    plan = _build_commander_plan(payload.goal.strip(), db)
+    goal = payload.goal.strip()\n    if len(goal) < 10:\n        raise HTTPException(status_code=422, detail="Goal must contain at least 10 non-whitespace characters")\n    plan = _build_commander_plan(goal, db)
     serialized = __import__("json").dumps(plan, ensure_ascii=False, separators=(",", ":"))
     task = AgentTask(
         id=str(uuid4()),
-        title=("Plan: " + payload.goal.strip())[:200],
+        title=("Plan: " + goal)[:200],
         input_text="Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n" + serialized,
         assigned_agent_id="CMD-001",
         created_by_owner_id=owner.id,
