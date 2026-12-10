@@ -91,6 +91,7 @@ class ApiClient(context: android.content.Context) {
         JSONObject().put("email", email.trim()).put("password", password)
     )
 
+    fun health() = request("/health")
     fun owner() = request("/api/v1/auth/me")
     fun bootstrapOwner(email: String, password: String, secret: String) = request(
         "/api/v1/auth/bootstrap", "POST",
