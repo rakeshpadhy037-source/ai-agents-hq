@@ -352,7 +352,11 @@ def _build_commander_plan(goal: str, db: Session) -> dict[str, object]:
         (("legal", "compliance", "policy", "regulation"), "Legal & Compliance"),
     ]
     selected_department = next(
-        (department for keywords, department in routing if any(\n            re.search(r"(?<!\\w)" + re.escape(word) + r"(?!\\w)", normalized)\n            for word in keywords\n        )),
+        (
+            department
+            for keywords, department in routing
+            if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized) for word in keywords)
+        ),
         None,
     )
     manager = None
