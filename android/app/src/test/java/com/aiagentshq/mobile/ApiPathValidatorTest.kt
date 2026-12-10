@@ -57,7 +57,7 @@ class ApiPathValidatorTest {
 
     @Test
     fun rejectsEmptyAndPathInjectingIdentifiers() {
-        listOf("", " ", ".", "..", "a/b", "a\\\\b").forEach { value ->
+        listOf("", " ", ".", "..", "a/b", "a${92.toChar()}b").forEach { value ->
             assertThrows(IllegalArgumentException::class.java) {
                 encodeApiPathSegment(value)
             }
