@@ -1,0 +1,322 @@
+package com.aiagentshq.mobile
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+private val Ink = Color(0xFF10151D)
+private val Panel = Color(0xFF1B2430)
+private val Accent = Color(0xFF66D9C2)
+private val Muted = Color(0xFF9AA8B7)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val api = ApiClient(this)
+        setContent { MaterialTheme(colorScheme = darkColorScheme(
+            primary = Accent, background = Ink, surface = Panel,
+            onPrimary = Ink, onBackground = Color.White, onSurface = Color.White
+        )) { AgentsHqApp(api) } }
+    }
+}
+
+@Composable
+private fun AgentsHqApp(api: ApiClient) {
+    val scope = rememberCoroutineScope()
+    var baseUrl by remember { mutableStateOf(api.baseUrl) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var signedIn by remember { mutableStateOf(false) }
+    var ownerEmail by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    var summary by remember { mutableStateOf(JSONObject()) }
+    var agents by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var tasks by remember { mutableStateOf(emptyList<JSONObject>()) }
+
+    fun launchRequest(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            error = ""
+            notice = ""
+            try { block() } catch (e: Exception) { error = e.message ?: "Something went wrong" }
+            finally { busy = false }
+        }
+    }
+
+    fun refreshAll() = launchRequest {
+        val results = withContext(Dispatchers.IO) {
+            Triple(api.summary(), api.agents(), api.tasks())
+        }
+        summary = results.first
+        agents = results.second.optJSONArray("agents")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+        tasks = results.third.optJSONArray("tasks")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+    }
+
+    Surface(Modifier.fillMaxSize(), color = Ink) {
+        if (!signedIn) {
+            LoginScreen(
+                baseUrl = baseUrl, onBaseUrl = { baseUrl = it; api.baseUrl = it },
+                email = email, onEmail = { email = it },
+                password = password, onPassword = { password = it },
+                busy = busy, error = error,
+                onLogin = {
+                    launchRequest {
+                        withContext(Dispatchers.IO) { api.login(email, password); api.owner() }
+                            .also { ownerEmail = it.optString("email", email) }
+                        password = ""
+                        signedIn = true
+                        refreshAll()
+                    }
+                }
+            )
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("AI AGENTS HQ", color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Command Center", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(ownerEmail, color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    IconButton(onClick = { refreshAll() }) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
+                }
+                if (error.isNotBlank()) MessageBanner(error, true)
+                if (notice.isNotBlank()) MessageBanner(notice, false)
+                when (selectedTab) {
+                    0 -> DashboardScreen(summary, agents.size, tasks.size, busy,
+                        onRefresh = { refreshAll() },
+                        onBootstrap = {
+                            launchRequest {
+                                val r = withContext(Dispatchers.IO) { api.bootstrapRegistry() }
+                                notice = "108-role catalogue ready. Added ${r.optInt("inserted")} roles."
+                                refreshAll()
+                            }
+                        })
+                    1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
+                    2 -> TasksScreen(tasks, onRefresh = { refreshAll() })
+                    else -> SecurityScreen(onLogout = {
+                        launchRequest {
+                            withContext(Dispatchers.IO) { api.logout() }
+                            signedIn = false
+                            ownerEmail = ""
+                            notice = "Signed out."
+                        }
+                    })
+                }
+                Spacer(Modifier.weight(1f))
+                NavigationBar(containerColor = Panel) {
+                    val items = listOf("Home", "Agents", "Tasks", "Security")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Groups, Icons.Default.CheckCircle, Icons.Default.Shield)
+                    items.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(icons[index], label) },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = Accent.copy(alpha = .15f))
+                        )
+                    }
+                }
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Accent)
+    }
+}
+
+@Composable
+private fun LoginScreen(
+    baseUrl: String, onBaseUrl: (String) -> Unit,
+    email: String, onEmail: (String) -> Unit,
+    password: String, onPassword: (String) -> Unit,
+    busy: Boolean, error: String, onLogin: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("AI AGENTS HQ", color = Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(8.dp))
+        Text("Your workforce.
+Your command.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Secure owner access to your 108-role AI workforce.", color = Muted)
+        Spacer(Modifier.height(28.dp))
+        OutlinedTextField(baseUrl, onBaseUrl, Modifier.fillMaxWidth(), label = { Text("Backend HTTPS URL") }, placeholder = { Text("https://your-api.example") }, singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(email, onEmail, Modifier.fillMaxWidth(), label = { Text("Owner email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(password, onPassword, Modifier.fillMaxWidth(), label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        if (error.isNotBlank()) { Spacer(Modifier.height(10.dp)); MessageBanner(error, true) }
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onLogin, enabled = !busy && baseUrl.isNotBlank() && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Text(if (busy) "Connecting..." else "Secure sign in", fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("No credentials are saved by this app. Use HTTPS for hosted servers.", color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    summary: JSONObject, agentCount: Int, taskCount: Int, busy: Boolean,
+    onRefresh: () -> Unit, onBootstrap: () -> Unit
+) {
+    val agentStatus = summary.optJSONObject("agent_status") ?: JSONObject()
+    val taskStatus = summary.optJSONObject("task_status") ?: JSONObject()
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Text("Overview", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Live data from your connected backend", color = Muted)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("Roles", if (agentCount > 0) agentCount.toString() else "—", "Catalogue entries", Modifier.weight(1f))
+                MetricCard("Tasks", taskCount.toString(), "Tracked tasks", Modifier.weight(1f))
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("Active", agentStatus.optInt("active").toString(), "Agent roles", Modifier.weight(1f))
+                MetricCard("Pending", taskStatus.optInt("pending").toString(), "Tasks waiting", Modifier.weight(1f))
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("108-role workforce", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("1 Commander · 15 Managers · 90 Specialists · 2 executive roles", color = Muted)
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = onBootstrap, enabled = !busy && agentCount == 0, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (agentCount == 0) "Initialize role catalogue" else "Catalogue initialized")
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("Refresh command center")
+            }
+        }
+        item { Text("Security model", color = Accent, fontWeight = FontWeight.Bold) }
+        item { Text("Owner-controlled permissions · CSRF-protected sessions · sensitive actions require approval.", color = Muted) }
+    }
+}
+
+@Composable
+private fun AgentsScreen(agents: List<JSONObject>, onRefresh: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column { Text("Agent directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${agents.size} registered roles", color = Muted) }
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
+        }
+        if (agents.isEmpty()) Text("Initialize the 108-role catalogue from Home first.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(agents) { agent ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(agent.optString("name"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            StatusPill(agent.optString("status"))
+                        }
+                        Text("${agent.optString("agent_id")} · ${agent.optString("agent_type")}", color = Accent, style = MaterialTheme.typography.labelSmall)
+                        Text(agent.optString("department"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TasksScreen(tasks: List<JSONObject>, onRefresh: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column { Text("Task queue", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${tasks.size} recent tasks", color = Muted) }
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
+        }
+        if (tasks.isEmpty()) Text("No tasks yet. Task creation controls will be added next.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(tasks) { task ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(task.optString("title"), fontWeight = FontWeight.SemiBold)
+                        Text("Agent ${task.optString("agent_id")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(6.dp))
+                        StatusPill(task.optString("status"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityScreen(onLogout: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Security & owner controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Protected actions", fontWeight = FontWeight.Bold)
+                Text("Publishing, external messages, purchases, payments, deletion, deployment and permission changes remain owner-approved.", color = Muted)
+            }
+        }
+        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out") }
+    }
+}
+
+@Composable
+private fun MetricCard(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Accent)
+            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(value: String) {
+    Surface(color = Accent.copy(alpha = .13f), shape = RoundedCornerShape(30.dp)) {
+        Text(value.ifBlank { "unknown" }, color = Accent, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun MessageBanner(message: String, isError: Boolean) {
+    Surface(color = (if (isError) Color(0xFF5A2930) else Color(0xFF17483F)), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
+        Text(message, modifier = Modifier.padding(12.dp), color = Color.White, style = MaterialTheme.typography.bodySmall)
+    }
+}
