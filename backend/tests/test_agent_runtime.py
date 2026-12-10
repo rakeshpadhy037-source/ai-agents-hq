@@ -61,6 +61,10 @@ def test_agent_identity_is_derived_from_bearer_not_client_claims(client):
     assert response.status_code == 200
     assert response.json()["agent_id"] == "COS-001"
     assert response.json()["agent_type"] == "chief_of_staff"
+    assert response.json()["name"] == "Chief of Staff"
+    assert response.json()["role"] == "Operations Coordinator"
+    assert response.json()["reports_to"] == "CMD-001"
+    assert "department managers" in response.json()["responsibilities"]
 
 
 def test_owner_assigns_task_agent_claims_and_completes_only_its_task(client):
