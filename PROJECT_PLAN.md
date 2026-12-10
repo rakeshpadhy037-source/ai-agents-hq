@@ -68,8 +68,9 @@ Total: 108 AI Agent roles.
 - A full workflow scheduler, event bus, retries/leases, automated Commander planning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
-- Latest verified backend CI run: 44 tests passed.
-- Security controls are tested, but independent security review, database migrations, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
+- Latest previously verified backend CI run: 44 tests passed; the new migration checks are configured in CI and await a fresh run.
+- Alembic baseline revision `0001_initial_schema` now versions all current tables and indexes. Production startup no longer calls `create_all()`; deployments must explicitly run `alembic upgrade head`.
+- Security controls are tested, but independent security review, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
 
 ### Phase 7 — Deployment and Launch (not started)
 - No production deployment, paid provider activation, public launch or merge to main has been performed.
