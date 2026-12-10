@@ -64,7 +64,7 @@ Total: 108 AI Agent roles.
 
 ### Phases 3–4 — Department Managers and Specialists (catalogue only)
 - All 15 department manager and 90 specialist role definitions exist in the canonical catalogue.
-- Per-role autonomous prompts, configured credentials, model workers and performance evaluation are not complete for all roles.
+- Canonical name, role, responsibilities and reporting-manager metadata now flow into authenticated worker identity and the opt-in text-only worker prompt. Dedicated evaluated prompts, credentials, model workers and performance monitoring are still not complete for all 105 manager/specialist roles.
 
 ### Phase 5 — Collaboration (task transport and hierarchy groundwork implemented)
 - Authenticated agents can claim assigned tasks, submit results and delegate to direct reports in the canonical hierarchy.
