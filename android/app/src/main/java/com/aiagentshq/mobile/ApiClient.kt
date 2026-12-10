@@ -98,6 +98,11 @@ class ApiClient(context: android.content.Context) {
     fun knowledge(query: String = "") = request(
         "/api/v1/knowledge?limit=100" + if (query.isBlank()) "" else "&q=" + URLEncoder.encode(query.trim(), "UTF-8")
     )
+    fun createKnowledge(title: String, content: String, category: String, sensitivity: String) = request(
+        "/api/v1/knowledge", "POST", JSONObject()
+            .put("title", title.trim()).put("content", content.trim())
+            .put("category", category.trim()).put("sensitivity", sensitivity)
+    )
     fun createTask(agentId: String, title: String, inputText: String) = request(
         "/api/v1/tasks", "POST",
         JSONObject().put("agent_id", agentId.trim())
