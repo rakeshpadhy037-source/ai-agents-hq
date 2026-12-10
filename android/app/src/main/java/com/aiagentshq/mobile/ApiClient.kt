@@ -55,6 +55,8 @@ class ApiClient(context: android.content.Context) {
             requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
+            // Never forward session or one-time bootstrap headers across redirects.
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (body != null) {
