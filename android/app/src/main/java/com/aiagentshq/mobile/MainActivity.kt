@@ -226,16 +226,45 @@ private fun AgentsHqApp(api: ApiClient) {
                                 }
                             }
                         )
-                        3 -> SecurityScreen(grants, approvals, auditEvents, onRefresh = { refreshAll() }, onLogout = {
-                            launchRequest {
-                                withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
-                                signedIn = false
-                                ownerEmail = ""
-                                oneTimeCredential = ""
-                                credentialAgentId = ""
-                                notice = "Signed out."
+                        3 -> SecurityScreen(
+                            grants, approvals, auditEvents,
+                            onRefresh = { refreshAll() },
+                            onCreateGrant = { actorType, actorId, action, resource ->
+                                launchRequest {
+                                    withContext(Dispatchers.IO) {
+                                        api.createPermissionGrant(actorType, actorId, action, resource)
+                                    }
+                                    notice = "Permission grant created."
+                                    refreshAllData()
+                                }
+                            },
+                            onRevokeGrant = { grantId ->
+                                launchRequest {
+                                    withContext(Dispatchers.IO) { api.revokePermissionGrant(grantId) }
+                                    notice = "Permission grant revoked."
+                                    refreshAllData()
+                                }
+                            },
+                            onCreateApproval = { actorType, actorId, action, resource, minutes ->
+                                launchRequest {
+                                    val result = withContext(Dispatchers.IO) {
+                                        api.createOwnerApproval(actorType, actorId, action, resource, minutes)
+                                    }
+                                    notice = "Owner approval issued for ${result.optString("expires_in_minutes")} minutes."
+                                    refreshAllData()
+                                }
+                            },
+                            onLogout = {
+                                launchRequest {
+                                    withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
+                                    signedIn = false
+                                    ownerEmail = ""
+                                    oneTimeCredential = ""
+                                    credentialAgentId = ""
+                                    notice = "Signed out."
+                                }
                             }
-                        })
+                        )
                         else -> KnowledgeScreen(
                             records = knowledgeRecords,
                             onRefresh = { refreshAll() },
@@ -700,12 +729,33 @@ private fun KnowledgeScreen(
 @Composable
 private fun SecurityScreen(
     grants: List<JSONObject>, approvals: List<JSONObject>, events: List<JSONObject>,
-    onRefresh: () -> Unit, onLogout: () -> Unit
+    onRefresh: () -> Unit,
+    onCreateGrant: (String, String, String, String) -> Unit,
+    onRevokeGrant: (Int) -> Unit,
+    onCreateApproval: (String, String, String, String, Int) -> Unit,
+    onLogout: () -> Unit
 ) {
+    var showGrantDialog by remember { mutableStateOf(false) }
+    var showApprovalDialog by remember { mutableStateOf(false) }
+    var actorType by remember { mutableStateOf("agent") }
+    var actorId by remember { mutableStateOf("") }
+    var action by remember { mutableStateOf("") }
+    var resource by remember { mutableStateOf("*") }
+    var approvalAction by remember { mutableStateOf("publish") }
+    var approvalMinutes by remember { mutableStateOf("10") }
+    var approvalActionExpanded by remember { mutableStateOf(false) }
+    val sensitiveActions = listOf(
+        "external_send", "publish", "purchase", "payment", "delete",
+        "deploy", "permission_change", "account_change", "secret_access"
+    )
+
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("Security & owner controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("Read-only security overview", color = Muted) }
+                Column {
+                    Text("Security & owner controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Manage explicit grants and short-lived approvals", color = Muted)
+                }
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh security data", tint = Accent) }
             }
         }
@@ -713,7 +763,11 @@ private fun SecurityScreen(
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Protected actions", fontWeight = FontWeight.Bold)
-                    Text("Publishing, external messages, purchases, payments, deletion, deployment and permission changes remain owner-approved.", color = Muted)
+                    Text("Sensitive actions require an exact permission grant and a matching, unused owner approval. Approvals expire in 1–30 minutes.", color = Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showGrantDialog = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(5.dp)); Text("Grant permission") }
+                        Button(onClick = { showApprovalDialog = true }) { Icon(Icons.Default.VerifiedUser, null); Spacer(Modifier.width(5.dp)); Text("Approve action") }
+                    }
                 }
             }
         }
@@ -721,10 +775,15 @@ private fun SecurityScreen(
         if (grants.isEmpty()) item { Text("No permission grants recorded.", color = Muted) }
         items(grants) { grant ->
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${grant.optString("actor_type")}: ${grant.optString("actor_id")}", fontWeight = FontWeight.SemiBold)
                     Text("${grant.optString("action")} · ${grant.optString("resource")}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    Text(if (grant.isNull("revoked_at")) "Active grant" else "Revoked", color = Accent, style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (grant.isNull("revoked_at")) "Active grant" else "Revoked", color = Accent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        if (grant.isNull("revoked_at")) {
+                            TextButton(onClick = { onRevokeGrant(grant.optInt("grant_id")) }) { Text("Revoke") }
+                        }
+                    }
                 }
             }
         }
@@ -734,7 +793,7 @@ private fun SecurityScreen(
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("${approval.optString("action")} · ${approval.optString("actor_id")}", fontWeight = FontWeight.SemiBold)
-                    Text(approval.optString("resource"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text("${approval.optString("resource")} · expires ${approval.optString("expires_at")}", color = Muted, style = MaterialTheme.typography.bodySmall)
                     StatusPill(approval.optString("status"))
                 }
             }
@@ -751,6 +810,80 @@ private fun SecurityScreen(
             }
         }
         item { Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out") } }
+    }
+
+    if (showGrantDialog) {
+        AlertDialog(
+            onDismissRequest = { showGrantDialog = false },
+            title = { Text("Create exact permission grant") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Grants are limited to one actor, action and resource. Use * only if you intentionally want that exact resource scope.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(actorType, { actorType = it }, label = { Text("Actor type: agent / department_manager") }, singleLine = true)
+                    OutlinedTextField(actorId, { actorId = it }, label = { Text("Actor ID") }, singleLine = true)
+                    OutlinedTextField(action, { action = it }, label = { Text("Action (e.g. read_data)") }, singleLine = true)
+                    OutlinedTextField(resource, { resource = it }, label = { Text("Exact resource") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = actorType in listOf("agent", "department_manager") &&
+                        actorId.isNotBlank() && action.matches(Regex("^[a-z][a-z0-9_]*$")) && resource.isNotBlank(),
+                    onClick = {
+                        onCreateGrant(actorType, actorId, action, resource)
+                        showGrantDialog = false
+                        actorId = ""
+                        action = ""
+                        resource = "*"
+                    }
+                ) { Text("Create grant") }
+            },
+            dismissButton = { TextButton(onClick = { showGrantDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showApprovalDialog) {
+        AlertDialog(
+            onDismissRequest = { showApprovalDialog = false },
+            title = { Text("Issue one-time owner approval") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This creates a short-lived approval record; it does not itself execute the action.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(actorType, { actorType = it }, label = { Text("Actor type: agent / department_manager") }, singleLine = true)
+                    OutlinedTextField(actorId, { actorId = it }, label = { Text("Actor ID") }, singleLine = true)
+                    Box {
+                        OutlinedButton(onClick = { approvalActionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sensitive action: $approvalAction")
+                        }
+                        DropdownMenu(expanded = approvalActionExpanded, onDismissRequest = { approvalActionExpanded = false }) {
+                            sensitiveActions.forEach { option ->
+                                DropdownMenuItem(text = { Text(option) }, onClick = {
+                                    approvalAction = option
+                                    approvalActionExpanded = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(resource, { resource = it }, label = { Text("Exact resource") }, singleLine = true)
+                    OutlinedTextField(approvalMinutes, { approvalMinutes = it.filter(Char::isDigit) }, label = { Text("Expires in minutes (1–30)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                val minutes = approvalMinutes.toIntOrNull()
+                TextButton(
+                    enabled = actorType in listOf("agent", "department_manager") &&
+                        actorId.isNotBlank() && resource.isNotBlank() && minutes != null && minutes in 1..30,
+                    onClick = {
+                        onCreateApproval(actorType, actorId, approvalAction, resource, minutes!!)
+                        showApprovalDialog = false
+                        actorId = ""
+                        resource = "*"
+                        approvalMinutes = "10"
+                    }
+                ) { Text("Issue approval") }
+            },
+            dismissButton = { TextButton(onClick = { showApprovalDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
