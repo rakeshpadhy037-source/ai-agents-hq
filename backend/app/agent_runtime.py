@@ -241,6 +241,8 @@ def claim_task(
         AgentTask.status == "pending",
     ).order_by(AgentTask.created_at).limit(1))
     if task is None:
+        # Persist any lease recovery/exhaustion changes even when no work is available.
+        db.commit()
         return {"task": None}
     now = datetime.utcnow()
     claimed = db.execute(update(AgentTask).where(
