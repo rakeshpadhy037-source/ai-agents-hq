@@ -173,8 +173,15 @@ def cancel_task(
 
 @router.get("/agent-runtime/identity")
 def agent_identity(principal: AgentPrincipal = Depends(require_agent)) -> dict[str, str]:
-    return {"agent_id": principal.agent_id, "agent_type": principal.agent_type,
-            "department": principal.department}
+    return {
+        "agent_id": principal.agent_id,
+        "agent_type": principal.agent_type,
+        "department": principal.department,
+        "name": principal.name,
+        "role": principal.role,
+        "responsibilities": principal.responsibilities,
+        "reports_to": principal.reports_to,
+    }
 
 
 @router.get("/agent-runtime/coordination/{parent_task_id}")
