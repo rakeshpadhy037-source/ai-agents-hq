@@ -31,6 +31,16 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Run Android lint
+        working-directory: android
+        run: gradle :app:lintDebug
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-agents-hq-android-lint
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
