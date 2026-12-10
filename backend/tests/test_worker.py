@@ -99,3 +99,18 @@ def test_worker_rejects_remote_http_ai_provider_endpoint():
     )
     with pytest.raises(ValueError, match="AI_API_BASE_URL must use HTTPS"):
         config.validate()
+
+
+
+def test_worker_rejects_unsupported_endpoint_schemes_even_on_localhost():
+    config = WorkerConfig(
+        api_base_url="ftp://localhost:8000/api/v1",
+        agent_credential="test-agent-token",
+        expected_agent_id="COS-001",
+        ai_provider_enabled=True,
+        ai_api_base_url="https://provider.example/v1",
+        ai_api_key="test-key",
+        ai_model="test-model",
+    )
+    with pytest.raises(ValueError, match="AIHQ_API_BASE_URL must use HTTPS"):
+        config.validate()
