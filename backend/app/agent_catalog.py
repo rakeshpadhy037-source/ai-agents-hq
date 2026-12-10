@@ -1,7 +1,8 @@
-"""Canonical, code-owned catalogue for the platform's 108 planned agent roles.
+"""Canonical, code-owned catalogue for the platform's 108 agent roles.
 
-The catalogue defines roles, not running autonomous agents. Runtime activation is
-separate and remains disabled until trusted runtime identity is integrated.
+The catalogue defines roles, not running autonomous agents. Trusted credential
+identity and bounded task execution exist, but each role still requires owner
+provisioning; the fully active lifecycle state remains deliberately locked.
 """
 from dataclasses import dataclass
 
