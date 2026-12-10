@@ -56,6 +56,9 @@ private fun AgentsHqApp(api: ApiClient) {
     var summary by remember { mutableStateOf(JSONObject()) }
     var agents by remember { mutableStateOf(emptyList<JSONObject>()) }
     var tasks by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var grants by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var approvals by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var auditEvents by remember { mutableStateOf(emptyList<JSONObject>()) }
 
     fun launchRequest(block: suspend () -> Unit) {
         scope.launch {
@@ -69,13 +72,24 @@ private fun AgentsHqApp(api: ApiClient) {
 
     suspend fun refreshAllData() {
         val results = withContext(Dispatchers.IO) {
-            Triple(api.summary(), api.agents(), api.tasks())
+            val core = Triple(api.summary(), api.agents(), api.tasks())
+            val security = Triple(api.permissionGrants(), api.ownerApprovals(), api.auditEvents())
+            Pair(core, security)
         }
-        summary = results.first
-        agents = results.second.optJSONArray("agents")?.let { a ->
+        summary = results.first.first
+        agents = results.first.second.optJSONArray("agents")?.let { a ->
             (0 until a.length()).map { a.getJSONObject(it) }
         } ?: emptyList()
-        tasks = results.third.optJSONArray("tasks")?.let { a ->
+        tasks = results.first.third.optJSONArray("tasks")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+        grants = results.second.first.optJSONArray("grants")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+        approvals = results.second.second.optJSONArray("approvals")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+        auditEvents = results.second.third.optJSONArray("events")?.let { a ->
             (0 until a.length()).map { a.getJSONObject(it) }
         } ?: emptyList()
     }
@@ -148,7 +162,7 @@ private fun AgentsHqApp(api: ApiClient) {
                                 }
                             }
                         )
-                        else -> SecurityScreen(onLogout = {
+                        else -> SecurityScreen(grants, approvals, auditEvents, onRefresh = { refreshAll() }, onLogout = {
                             launchRequest {
                                 withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
                                 signedIn = false
@@ -359,16 +373,59 @@ private fun TasksScreen(
 }
 
 @Composable
-private fun SecurityScreen(onLogout: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Security & owner controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Protected actions", fontWeight = FontWeight.Bold)
-                Text("Publishing, external messages, purchases, payments, deletion, deployment and permission changes remain owner-approved.", color = Muted)
+private fun SecurityScreen(
+    grants: List<JSONObject>, approvals: List<JSONObject>, events: List<JSONObject>,
+    onRefresh: () -> Unit, onLogout: () -> Unit
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column { Text("Security & owner controls", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("Read-only security overview", color = Muted) }
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh security data", tint = Accent) }
             }
         }
-        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out") }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Protected actions", fontWeight = FontWeight.Bold)
+                    Text("Publishing, external messages, purchases, payments, deletion, deployment and permission changes remain owner-approved.", color = Muted)
+                }
+            }
+        }
+        item { Text("Permission grants (${grants.size})", fontWeight = FontWeight.Bold, color = Accent) }
+        if (grants.isEmpty()) item { Text("No permission grants recorded.", color = Muted) }
+        items(grants) { grant ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("${grant.optString("actor_type")}: ${grant.optString("actor_id")}", fontWeight = FontWeight.SemiBold)
+                    Text("${grant.optString("action")} · ${grant.optString("resource")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(if (grant.isNull("revoked_at")) "Active grant" else "Revoked", color = Accent, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        item { Text("Owner approvals (${approvals.size})", fontWeight = FontWeight.Bold, color = Accent) }
+        if (approvals.isEmpty()) item { Text("No approval records.", color = Muted) }
+        items(approvals) { approval ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("${approval.optString("action")} · ${approval.optString("actor_id")}", fontWeight = FontWeight.SemiBold)
+                    Text(approval.optString("resource"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    StatusPill(approval.optString("status"))
+                }
+            }
+        }
+        item { Text("Recent audit events (${events.size})", fontWeight = FontWeight.Bold, color = Accent) }
+        if (events.isEmpty()) item { Text("No audit events available.", color = Muted) }
+        items(events) { event ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(event.optString("action"), fontWeight = FontWeight.SemiBold)
+                    Text(event.optString("detail"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(event.optString("created_at"), color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        item { Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Sign out") } }
     }
 }
 
