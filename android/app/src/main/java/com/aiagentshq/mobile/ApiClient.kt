@@ -157,7 +157,7 @@ class ApiClient(context: android.content.Context) {
     fun updateAgentStatus(agentId: String, status: String) = request(
         "/api/v1/registry/${encodeApiPathSegment(agentId)}/status", "PATCH", JSONObject().put("status", status)
     )
-    fun revokeCredential(agentId: String) = request("/api/v1/registry/${agentId}/credentials", "DELETE")
+    fun revokeCredential(agentId: String) = request("/api/v1/registry/${encodeApiPathSegment(agentId)}/credentials", "DELETE")
     fun createTask(agentId: String, title: String, inputText: String) = request(
         "/api/v1/tasks", "POST",
         JSONObject().put("agent_id", agentId.trim())
