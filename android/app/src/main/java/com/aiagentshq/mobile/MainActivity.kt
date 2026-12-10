@@ -569,6 +569,11 @@ private fun TasksScreen(
     var inputText by remember { mutableStateOf("") }
     var expandedTaskId by remember { mutableStateOf("") }
     var taskPendingCancellation by remember { mutableStateOf<JSONObject?>(null) }
+    var selectedStatus by remember { mutableStateOf("all") }
+    val statusFilters = listOf("all", "pending", "claimed", "completed", "failed", "cancelled")
+    val visibleTasks = if (selectedStatus == "all") tasks else tasks.filter {
+        it.optString("status") == selectedStatus
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -591,8 +596,21 @@ private fun TasksScreen(
             )
         }
         if (tasks.isEmpty()) Text("No tasks yet. Create a task for an eligible agent.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            statusFilters.forEach { status ->
+                val count = if (status == "all") tasks.size else tasks.count { it.optString("status") == status }
+                FilterChip(selected = selectedStatus == status, onClick = { selectedStatus = status },
+                    label = { Text("${status.replaceFirstChar { it.uppercase() }} · $count") })
+            }
+        }
+        if (visibleTasks.isEmpty() && tasks.isNotEmpty()) {
+            Text("No ${selectedStatus} tasks in history.", color = Muted, modifier = Modifier.padding(vertical = 16.dp))
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(tasks) { task ->
+            items(visibleTasks) { task ->
                 val taskId = task.optString("task_id")
                 val children = tasks.filter { it.optString("parent_task_id") == taskId }
                 val expanded = expandedTaskId == taskId
@@ -602,7 +620,19 @@ private fun TasksScreen(
                             Text(task.optString("title"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             StatusPill(task.optString("status"))
                         }
-                        Text("Agent ${task.optString("agent_id")} · Attempts ${task.optInt("attempt_count")}/${task.optInt("max_attempts")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Agent ${task.optString("agent_id")} · Attempt ${task.optInt("attempt_count")} of ${task.optInt("max_attempts")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        if (task.optString("created_at").isNotBlank()) {
+                            Text("Created (UTC): ${task.optString("created_at").replace("T", " ").take(19)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (task.optString("claimed_at").isNotBlank()) {
+                            Text("Last claimed (UTC): ${task.optString("claimed_at").replace("T", " ").take(19)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (task.optString("completed_at").isNotBlank()) {
+                            Text("Finished (UTC): ${task.optString("completed_at").replace("T", " ").take(19)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (task.optString("status") == "claimed" && task.optString("lease_expires_at").isNotBlank()) {
+                            Text("Worker lease until (UTC): ${task.optString("lease_expires_at").replace("T", " ").take(19)}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
                         if (task.optString("parent_task_id").isNotBlank()) {
                             Text("Parent task: ${task.optString("parent_task_id")}", color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
