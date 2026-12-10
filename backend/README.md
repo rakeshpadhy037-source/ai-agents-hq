@@ -92,3 +92,6 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 
 ## Response security headers
 - The API and owner console send nosniff, frame-deny, referrer-policy and restrictive permissions-policy headers. API responses are marked no-store. Production mode adds HSTS; terminate TLS correctly before enabling production mode.
+
+## Database migrations
+The current schema is versioned with Alembic revision `0001_initial_schema`. From the `backend/` directory, apply it with `alembic upgrade head`. Production startup intentionally skips automatic table creation; apply migrations as a deployment step before starting the API. CI checks a fresh SQLite upgrade and runs `alembic check` to detect drift between ORM metadata and the migration history. Create a new revision for every future schema change; never edit an already-applied revision.
