@@ -3,9 +3,9 @@ from datetime import datetime, timedelta
 import re
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.agent_identity import AgentPrincipal, authenticate_agent_credential
@@ -231,11 +231,13 @@ def chief_of_staff_coordination(
 
 @router.get("/agent-runtime/knowledge")
 def knowledge_manager_read(
-    category: str | None = None,
+    category: str | None = Query(default=None, min_length=1, max_length=80),
+    q: str | None = Query(default=None, min_length=2, max_length=200),
+    limit: int = Query(default=50, ge=1, le=100),
     principal: AgentPrincipal = Depends(require_agent),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    """Read-only, non-confidential knowledge access for the Knowledge Manager role."""
+    """Read-only lexical knowledge search for the Knowledge Manager role."""
     if principal.agent_id != "KMM-001" or principal.agent_type != "knowledge_manager":
         raise HTTPException(status_code=403, detail="Knowledge Manager role required")
     query = select(KnowledgeRecord).where(
@@ -244,15 +246,26 @@ def knowledge_manager_read(
     ).order_by(KnowledgeRecord.created_at.desc(), KnowledgeRecord.id.desc())
     if category:
         query = query.where(KnowledgeRecord.category == category)
-    rows = db.scalars(query.limit(100)).all()
+    if q:
+        # Treat SQL wildcard characters as literal search text, not user-controlled patterns.
+        term = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{term}%"
+        query = query.where(or_(
+            KnowledgeRecord.title.ilike(pattern, escape="\\"),
+            KnowledgeRecord.content.ilike(pattern, escape="\\"),
+            KnowledgeRecord.category.ilike(pattern, escape="\\"),
+            KnowledgeRecord.source.ilike(pattern, escape="\\"),
+        ))
+    rows = db.scalars(query.limit(limit)).all()
     db.add(AuditEvent(
         action="knowledge_manager_read",
-        detail=f"KMM-001 read {len(rows)} non-confidential knowledge records",
+        detail=f"KMM-001 read {len(rows)} non-confidential knowledge records; lexical_query={bool(q)}",
     ))
     db.commit()
     return {
         "total": len(rows),
         "access": "read_only_non_confidential",
+        "search_mode": "lexical" if q else "recent",
         "records": [
             {
                 "id": row.id,
