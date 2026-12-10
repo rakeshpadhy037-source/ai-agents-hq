@@ -17,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AgentsHqApp(api: ApiClient) {
     val scope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
     var baseUrl by remember { mutableStateOf(api.baseUrl) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -254,7 +257,14 @@ private fun AgentsHqApp(api: ApiClient) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { oneTimeCredential = ""; credentialAgentId = "" }) { Text("I saved it") }
+                    Row {
+                        TextButton(onClick = { clipboardManager.setText(AnnotatedString(oneTimeCredential)) }) {
+                            Text("Copy credential")
+                        }
+                        TextButton(onClick = { oneTimeCredential = ""; credentialAgentId = "" }) {
+                            Text("Done")
+                        }
+                    }
                 }
             )
         }
@@ -368,6 +378,7 @@ private fun AgentsScreen(
                         }
                         Text("${agent.optString("agent_id")} · ${agent.optString("agent_type")}", color = Accent, style = MaterialTheme.typography.labelSmall)
                         Text(agent.optString("department"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(agent.optString("responsibilities"), color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text("Reports to: " + agent.optString("reports_to"), color = Muted, style = MaterialTheme.typography.labelSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (agent.optString("status") in listOf("planned", "configured", "testing")) {
