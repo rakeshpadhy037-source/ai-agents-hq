@@ -49,13 +49,14 @@ class ApiClient(context: android.content.Context) {
             .firstOrNull { it.name == "aihq_csrf" }?.value
     }
 
-    fun request(path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
+    fun request(path: String, method: String = "GET", body: JSONObject? = null, headers: Map<String, String> = emptyMap()): JSONObject {
         val url = endpoint(path)
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
+            headers.forEach { (name, value) -> setRequestProperty(name, value) }
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -89,6 +90,11 @@ class ApiClient(context: android.content.Context) {
     )
 
     fun owner() = request("/api/v1/auth/me")
+    fun bootstrapOwner(email: String, password: String, secret: String) = request(
+        "/api/v1/auth/bootstrap", "POST",
+        JSONObject().put("email", email.trim()).put("password", password),
+        mapOf("X-Bootstrap-Secret" to secret)
+    )
     fun summary() = request("/api/v1/monitoring/summary")
     fun permissionGrants() = request("/api/v1/permissions/grants")
     fun ownerApprovals() = request("/api/v1/permissions/approvals")
