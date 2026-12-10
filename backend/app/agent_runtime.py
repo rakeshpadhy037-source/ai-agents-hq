@@ -434,9 +434,10 @@ def get_commander_plan(
     """Return the lifecycle and result of an owner's Commander planning task."""
     owner, _ = current
     task = db.get(AgentTask, task_id)
-    if task is None or task.assigned_agent_id != "CMD-001" or task.created_by_owner_id != owner.id:
+    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\\n"
+    if (task is None or task.assigned_agent_id != "CMD-001"
+            or task.created_by_owner_id != owner.id or not task.input_text.startswith(prefix)):
         raise HTTPException(status_code=404, detail="Commander plan not found")
-    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n"
     draft = None
     if task.input_text.startswith(prefix):
         try:
