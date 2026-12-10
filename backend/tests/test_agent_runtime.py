@@ -206,3 +206,56 @@ def test_owner_cancelling_parent_also_cancels_delegated_children(client):
     assert cancelled.json()["cancelled_descendants"] == 1
     child_claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers)
     assert child_claim.json()["task"] is None
+
+
+def test_agent_task_lease_heartbeat_and_expiry_recovery(client, monkeypatch):
+    from datetime import datetime as RealDateTime, timedelta
+    import app.agent_runtime as runtime
+
+    token = provision_agent(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "COS-001", "title": "Recoverable task", "input_text": "Run safely."
+    })
+    task_id = created.json()["task_id"]
+    claimed = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
+    assert claimed.status_code == 200
+    assert claimed.json()["task"]["attempt_count"] == 1
+    assert client.post(f"/api/v1/agent-runtime/tasks/{task_id}/heartbeat", headers=headers).status_code == 200
+
+    class FutureDateTime:
+        @staticmethod
+        def utcnow():
+            return RealDateTime.utcnow() + timedelta(minutes=6)
+
+    monkeypatch.setattr(runtime, "datetime", FutureDateTime)
+    recovered = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
+    assert recovered.status_code == 200
+    assert recovered.json()["task"]["task_id"] == task_id
+    assert recovered.json()["task"]["attempt_count"] == 2
+
+
+def test_task_lease_attempt_limit_marks_task_failed(client, monkeypatch):
+    from datetime import datetime as RealDateTime, timedelta
+    import app.agent_runtime as runtime
+
+    token = provision_agent(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/api/v1/tasks", json={
+        "agent_id": "COS-001", "title": "Exhaust retries", "input_text": "Run safely."
+    })
+    task_id = created.json()["task_id"]
+    for attempt in range(3):
+        class FutureDateTime:
+            @staticmethod
+            def utcnow():
+                return RealDateTime.utcnow() + timedelta(minutes=6 * (attempt + 1))
+        monkeypatch.setattr(runtime, "datetime", FutureDateTime)
+        claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
+        if attempt < 2:
+            assert claim.json()["task"]["task_id"] == task_id
+        else:
+            assert claim.json()["task"] is None
+    task = next(row for row in client.get("/api/v1/tasks").json()["tasks"] if row["task_id"] == task_id)
+    assert task["status"] == "failed"
+    assert task["attempt_count"] == 3
