@@ -186,8 +186,8 @@ def delegate_task(
     parent = db.get(AgentTask, parent_task_id)
     if parent is None or parent.assigned_agent_id != principal.agent_id:
         raise HTTPException(status_code=404, detail="Parent task not found for this agent")
-    if parent.status != "claimed":
-        raise HTTPException(status_code=409, detail="Agent must claim the parent task before delegating")
+    if parent.status != "claimed" or parent.lease_expires_at is None or parent.lease_expires_at <= datetime.utcnow():
+        raise HTTPException(status_code=409, detail="Agent must hold an active lease on the parent task before delegating")
     target = db.get(AgentRegistry, payload.agent_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Target agent role not found")
@@ -298,6 +298,7 @@ def complete_task(
         AgentTask.id == task_id,
         AgentTask.assigned_agent_id == principal.agent_id,
         AgentTask.status == "claimed",
+        AgentTask.lease_expires_at > now,
     ).values(status="completed", result_text=payload.result_text, completed_at=now, lease_expires_at=None))
     if changed.rowcount != 1:
         db.rollback()
@@ -321,6 +322,7 @@ def fail_task(
         AgentTask.id == task_id,
         AgentTask.assigned_agent_id == principal.agent_id,
         AgentTask.status == "claimed",
+        AgentTask.lease_expires_at > now,
     ).values(status="failed", failure_reason=payload.reason, completed_at=now, lease_expires_at=None))
     if changed.rowcount != 1:
         db.rollback()
