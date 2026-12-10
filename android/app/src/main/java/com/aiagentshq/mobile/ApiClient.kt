@@ -5,6 +5,7 @@ import java.net.CookieManager
 import java.net.CookiePolicy
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLEncoder
 import java.net.URL
 
 /**
@@ -94,6 +95,9 @@ class ApiClient(context: android.content.Context) {
     fun auditEvents() = request("/api/v1/audit-events")
     fun agents() = request("/api/v1/registry")
     fun tasks() = request("/api/v1/tasks")
+    fun knowledge(query: String = "") = request(
+        "/api/v1/knowledge?limit=100" + if (query.isBlank()) "" else "&q=" + URLEncoder.encode(query.trim(), "UTF-8")
+    )
     fun createTask(agentId: String, title: String, inputText: String) = request(
         "/api/v1/tasks", "POST",
         JSONObject().put("agent_id", agentId.trim())
