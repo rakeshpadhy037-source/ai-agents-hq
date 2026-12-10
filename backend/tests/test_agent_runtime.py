@@ -296,3 +296,42 @@ def test_commander_plan_requires_configured_commander(client):
     })
     assert response.status_code == 409
     assert "Configure the AI Commander" in response.json()["detail"]
+
+
+
+def test_owner_can_track_commander_plan_lifecycle(client):
+    commander_token = provision_agent(client, "CMD-001")
+    response = client.post("/api/v1/commander/plan", json={
+        "goal": "Prepare a bounded product research review."
+    })
+    assert response.status_code == 201
+    task_id = response.json()["task_id"]
+    detail = client.get(f"/api/v1/commander/plans/{task_id}")
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "pending"
+    assert detail.json()["plan"]["goal"] == "Prepare a bounded product research review."
+    assert detail.json()["result_text"] is None
+
+    claimed = client.post("/api/v1/agent-runtime/tasks/claim", headers={
+        "Authorization": f"Bearer {commander_token}"
+    })
+    assert claimed.json()["task"]["task_id"] == task_id
+    completed = client.post(
+        f"/api/v1/agent-runtime/tasks/{task_id}/complete",
+        json={"result_text": "Plan reviewed; no external actions performed."},
+        headers={"Authorization": f"Bearer {commander_token}"},
+    )
+    assert completed.status_code == 200
+    finished = client.get(f"/api/v1/commander/plans/{task_id}")
+    assert finished.status_code == 200
+    assert finished.json()["status"] == "completed"
+    assert finished.json()["result_text"] == "Plan reviewed; no external actions performed."
+
+
+def test_commander_plan_detail_hides_unknown_or_non_commander_tasks(client):
+    provision_agent(client, "CMD-001")
+    ordinary = client.post("/api/v1/tasks", json={
+        "agent_id": "CMD-001", "title": "Not a plan", "input_text": "Ordinary task."
+    })
+    assert client.get(f"/api/v1/commander/plans/{ordinary.json()['task_id']}").status_code == 404
+    assert client.get("/api/v1/commander/plans/not-a-real-id").status_code == 404
