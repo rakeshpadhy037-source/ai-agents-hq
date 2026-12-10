@@ -14,7 +14,7 @@ import java.net.URL
  */
 class ApiClient(context: android.content.Context) {
     private val preferences = context.getSharedPreferences("aihq_mobile", android.content.Context.MODE_PRIVATE)
-    private val cookieManager = CookieManager(null, CookiePolicy.ACCEPT_ALL)
+    private val cookieManager = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
 
     var baseUrl: String
         get() = preferences.getString("api_base_url", "") ?: ""
@@ -36,8 +36,16 @@ class ApiClient(context: android.content.Context) {
             "Use your HTTPS API address. HTTP is allowed only in debug builds."
         }
         require(!parsed.host.isNullOrBlank() && parsed.userInfo == null &&
-            parsed.query == null && parsed.fragment == null) {
-            "Enter a valid server URL without credentials, query parameters or fragments."
+            parsed.query == null && parsed.fragment == null &&
+            (parsed.rawPath.isNullOrEmpty() || parsed.rawPath == "/")) {
+            "Enter a valid server origin without credentials, a path, query parameters or fragments."
+        }
+        val apiPath = URI(path)
+        require(!apiPath.isAbsolute && apiPath.rawAuthority == null &&
+            apiPath.rawPath.startsWith("/") &&
+            apiPath.rawPath.split('/').none { it == ".." } &&
+            apiPath.rawFragment == null) {
+            "Invalid API request path."
         }
         return URL(base + path)
     }
@@ -76,9 +84,22 @@ class ApiClient(context: android.content.Context) {
             cookieManager.put(url.toURI(), headers)
             val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = if (text.isBlank()) JSONObject() else JSONObject(text)
+            val json = try {
+                if (text.isBlank()) JSONObject() else JSONObject(text)
+            } catch (_: Exception) {
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("Server returned an unreadable error response (HTTP ${connection.responseCode}).")
+                }
+                throw IllegalStateException("Server returned an unexpected response. Check that the API URL points to the backend.")
+            }
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException(json.optString("detail", "Server error (${connection.responseCode})"))
+                val detail = json.opt("detail")
+                val safeDetail = when (detail) {
+                    is String -> detail.take(300)
+                    is JSONObject -> detail.optString("message", "Request rejected").take(300)
+                    else -> "Request rejected"
+                }
+                throw IllegalStateException("$safeDetail (HTTP ${connection.responseCode})")
             }
             return json
         } finally {
