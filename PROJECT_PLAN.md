@@ -60,6 +60,7 @@ Total: 108 AI Agent roles.
 - Knowledge & Memory Manager (`KMM-001`) has an agent-authenticated, read-only knowledge retrieval endpoint with bounded lexical search across title/content/category/source, optional category filtering, and a 1–100 result limit. Only active public/internal records are visible; confidential and archived records remain excluded, and reads are audited. This is lexical search, not semantic/vector retrieval.
 - The owner knowledge API also supports bounded lexical search with category filtering and a 1–100 result limit. Owner access can retrieve confidential active records; archived records remain excluded. The native Android app now includes a Knowledge tab for owner search and record review.
 - These are governed API capabilities, not autonomous executive reasoning or semantic memory. Automated planning, semantic retrieval, embeddings and automated memory extraction are not implemented yet.
+- Authenticated agent identity now includes canonical name, role, responsibilities and reporting manager. The opt-in text-only worker injects this metadata into its system prompt so provisioned manager/specialist roles receive role-specific task boundaries; provider use remains disabled by default.
 
 ### Phases 3–4 — Department Managers and Specialists (catalogue only)
 - All 15 department manager and 90 specialist role definitions exist in the canonical catalogue.
@@ -75,7 +76,7 @@ Total: 108 AI Agent roles.
 - A full workflow scheduler, event bus, durable distributed worker coordination, autonomous Commander reasoning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
-- Backend CI run #119 passed: 60 tests and fresh-database Alembic migration/model-parity checks. Regression tests cover nested Commander → Chief of Staff → Department Manager delegation, consolidated outputs, failed-child escalation, Chief of Staff lease-scoped coordination, and bounded Knowledge Manager retrieval/search. CI #110 exposed a newline-prefix mismatch, fixed before #111.
+- Backend CI run #125 passed: 60 tests and fresh-database Alembic migration/model-parity checks. Regression tests cover nested Commander → Chief of Staff → Department Manager delegation, consolidated outputs, failed-child escalation, Chief of Staff lease-scoped coordination, and bounded Knowledge Manager retrieval/search. CI #110 exposed a newline-prefix mismatch, fixed before #111.
 - Alembic baseline revision `0001_initial_schema` now versions all current tables and indexes. Production startup no longer calls `create_all()`; deployments must explicitly run `alembic upgrade head`.
 - Security controls are tested, but independent security review, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
 
