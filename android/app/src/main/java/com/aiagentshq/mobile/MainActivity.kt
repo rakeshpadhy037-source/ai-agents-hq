@@ -193,6 +193,8 @@ private fun AgentsHqApp(api: ApiClient) {
                                 withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
                                 signedIn = false
                                 ownerEmail = ""
+                                oneTimeCredential = ""
+                                credentialAgentId = ""
                                 notice = "Signed out."
                             }
                         })
