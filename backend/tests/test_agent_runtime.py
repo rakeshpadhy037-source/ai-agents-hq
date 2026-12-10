@@ -347,3 +347,86 @@ def test_commander_routing_uses_word_boundaries_and_rejects_blank_goal(client):
     assert response.json()["plan"]["suggested_department"] is None
     blank = client.post("/api/v1/commander/plan", json={"goal": "          "})
     assert blank.status_code == 422
+
+
+
+def test_commander_workflow_tree_consolidates_nested_results(client):
+    commander_token = provision_agent(client, "CMD-001")
+    chief_token = provision_agent(client, "COS-001", initialize=False)
+    manager_token = provision_agent(client, "MGR-001", initialize=False)
+
+    planned = client.post("/api/v1/commander/plan", json={
+        "goal": "Build a secure mobile authentication experience."
+    })
+    assert planned.status_code == 201
+    root_id = planned.json()["task_id"]
+    commander_headers = {"Authorization": f"Bearer {commander_token}"}
+    chief_headers = {"Authorization": f"Bearer {chief_token}"}
+    manager_headers = {"Authorization": f"Bearer {manager_token}"}
+
+    root_claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=commander_headers)
+    assert root_claim.json()["task"]["task_id"] == root_id
+    chief_child = client.post(
+        f"/api/v1/agent-runtime/tasks/{root_id}/delegate",
+        json={"agent_id": "COS-001", "title": "Coordinate security review",
+              "input_text": "Coordinate a bounded security review."},
+        headers=commander_headers,
+    )
+    assert chief_child.status_code == 201
+    chief_id = chief_child.json()["task_id"]
+
+    chief_claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers)
+    assert chief_claim.json()["task"]["task_id"] == chief_id
+    manager_child = client.post(
+        f"/api/v1/agent-runtime/tasks/{chief_id}/delegate",
+        json={"agent_id": "MGR-001", "title": "Review authentication controls",
+              "input_text": "Review the authentication controls and report evidence."},
+        headers=chief_headers,
+    )
+    assert manager_child.status_code == 201
+    manager_id = manager_child.json()["task_id"]
+
+    manager_claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=manager_headers)
+    assert manager_claim.json()["task"]["task_id"] == manager_id
+    assert client.post(
+        f"/api/v1/agent-runtime/tasks/{manager_id}/complete",
+        json={"result_text": "Security review found the required controls present."},
+        headers=manager_headers,
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/agent-runtime/tasks/{chief_id}/complete",
+        json={"result_text": "Coordinated review and checked specialist evidence."},
+        headers=chief_headers,
+    ).status_code == 200
+    assert client.post(
+        f"/api/v1/agent-runtime/tasks/{root_id}/complete",
+        json={"result_text": "Consolidated the completed security review."},
+        headers=commander_headers,
+    ).status_code == 200
+
+    workflow = client.get(f"/api/v1/commander/plans/{root_id}/workflow")
+    assert workflow.status_code == 200
+    body = workflow.json()
+    assert body["workflow_status"] == "completed"
+    assert body["tree"]["children"][0]["task_id"] == chief_id
+    assert body["tree"]["children"][0]["children"][0]["task_id"] == manager_id
+    rollup = body["consolidated_results"]
+    assert rollup["is_final"] is True
+    assert rollup["counts"] == {
+        "completed": 3, "failed": 0, "open": 0, "nodes_included": 3
+    }
+    assert {item["agent_id"] for item in rollup["completed_outputs"]} == {
+        "CMD-001", "COS-001", "MGR-001"
+    }
+
+
+def test_commander_workflow_endpoint_hides_non_plan_tasks(client):
+    provision_agent(client, "CMD-001")
+    ordinary = client.post("/api/v1/tasks", json={
+        "agent_id": "CMD-001", "title": "Ordinary task", "input_text": "Not a plan."
+    })
+    assert ordinary.status_code == 201
+    assert client.get(
+        f"/api/v1/commander/plans/{ordinary.json()['task_id']}/workflow"
+    ).status_code == 404
+    assert client.get("/api/v1/commander/plans/not-a-real-id/workflow").status_code == 404
