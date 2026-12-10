@@ -256,12 +256,27 @@ private fun AgentsHqApp(api: ApiClient) {
                             },
                             onLogout = {
                                 launchRequest {
-                                    withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
+                                    var logoutFailure: Exception? = null
+                                    withContext(Dispatchers.IO) {
+                                        try {
+                                            api.logout()
+                                        } catch (e: Exception) {
+                                            logoutFailure = e
+                                        } finally {
+                                            // Always discard the local session, even when the network is unavailable.
+                                            api.clearSession()
+                                        }
+                                    }
                                     signedIn = false
                                     ownerEmail = ""
                                     oneTimeCredential = ""
                                     credentialAgentId = ""
-                                    notice = "Signed out."
+                                    notice = if (logoutFailure == null) {
+                                        "Signed out."
+                                    } else {
+                                        "Local session cleared. Server sign-out could not be confirmed."
+                                    }
+                                    logoutFailure?.let { error = it.message ?: "Server sign-out could not be confirmed." }
                                 }
                             }
                         )
