@@ -57,6 +57,8 @@ class ApiClient(context: android.content.Context) {
             requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
+            // Authenticated API responses must never be retained by an HTTP cache.
+            useCaches = false
             // Never forward session or one-time bootstrap headers across redirects.
             instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
@@ -76,24 +78,29 @@ class ApiClient(context: android.content.Context) {
             if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val headers = connection.headerFields.filterKeys { it != null }
             cookieManager.put(url.toURI(), headers)
-            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val responseCode = responseCode
+            if (responseCode == 401) {
+                // A rejected session must not remain available for later requests.
+                cookieManager.cookieStore.removeAll()
+            }
+            val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = try {
                 if (text.isBlank()) JSONObject() else JSONObject(text)
             } catch (_: Exception) {
-                if (connection.responseCode !in 200..299) {
-                    throw IllegalStateException("Server returned an unreadable error response (HTTP ${connection.responseCode}).")
+                if (responseCode !in 200..299) {
+                    throw IllegalStateException("Server returned an unreadable error response (HTTP ${responseCode}).")
                 }
                 throw IllegalStateException("Server returned an unexpected response. Check that the API URL points to the backend.")
             }
-            if (connection.responseCode !in 200..299) {
+            if (responseCode !in 200..299) {
                 val detail = json.opt("detail")
                 val safeDetail = when (detail) {
                     is String -> detail.take(300)
                     is JSONObject -> detail.optString("message", "Request rejected").take(300)
                     else -> "Request rejected"
                 }
-                throw IllegalStateException("$safeDetail (HTTP ${connection.responseCode})")
+                throw IllegalStateException("$safeDetail (HTTP ${responseCode})")
             }
             return json
         } finally {
