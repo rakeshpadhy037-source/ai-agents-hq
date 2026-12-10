@@ -4,6 +4,7 @@ Native Android application using Kotlin, Jetpack Compose and Material 3.
 
 ## Current scope
 - Owner sign-in against the existing FastAPI cookie-session API.
+- Create and cancel owner-assigned tasks from the mobile task queue.
 - In-memory cookie handling and CSRF header propagation for state-changing requests.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
 - Backend URL can be entered on the sign-in screen. Hosted backends must use HTTPS.
