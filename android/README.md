@@ -3,13 +3,15 @@
 Native Android application using Kotlin, Jetpack Compose and Material 3.
 
 ## Current scope
-- Owner sign-in against the existing FastAPI cookie-session API.
+- First-run owner bootstrap using the server-provided one-time `X-Bootstrap-Secret`, followed by owner sign-in against the FastAPI cookie-session API.
+- Bootstrap secret is entered at runtime only, cleared when setup mode is exited, and never written to preferences or logs.
+- API redirects are disabled so session cookies and bootstrap headers cannot be forwarded to another host.
 - Create and cancel owner-assigned tasks from the mobile task queue.
 - In-memory cookie handling and CSRF header propagation for state-changing requests.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
 - Owner Knowledge tab to search/review active records and create records with public/internal/confidential sensitivity.
 - Knowledge search is bounded to 100 records per request; owner access may view confidential active records.
-- Backend URL can be entered on the sign-in screen. Hosted backends must use HTTPS.
+- Backend URL can be entered on the sign-in screen. Hosted backends must use HTTPS. On first setup, enter the bootstrap secret configured by the server operator as `AIHQ_BOOTSTRAP_SECRET`; the app does not generate or store this server secret.
 - No password or agent credential is persisted by the client.
 
 ## Build
