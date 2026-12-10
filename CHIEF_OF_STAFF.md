@@ -13,22 +13,22 @@ The Chief of Staff coordinates execution between the AI Commander and all 15 Dep
 - Escalate important issues to AI Commander.
 
 ## 3. Department Coordination
-Coordinate all 15 departments:
-1. Research & Strategy
-2. Product & Project
-3. Engineering
-4. AI & Data
-5. Design & UX
-6. Content & Communication
-7. Marketing & Growth
-8. Sales & Partnerships
-9. Customer Success & Support
-10. Finance & Accounting
-11. HR & Talent
-12. Legal & Compliance
-13. Security & Risk
-14. Operations & Automation
-15. Quality Assurance & Analytics
+Coordinate these 15 canonical departments and their managers:
+1. Research & Intelligence — Research Manager (MGR-001)
+2. Product & Strategy — Product Strategy Manager (MGR-002)
+3. Engineering — Engineering Manager (MGR-003)
+4. Data & Analytics — Data Manager (MGR-004)
+5. Security & Risk — Security Manager (MGR-005)
+6. Operations — Operations Manager (MGR-006)
+7. Finance — Finance Manager (MGR-007)
+8. Marketing — Marketing Manager (MGR-008)
+9. Sales & Partnerships — Growth & Partnerships Manager (MGR-009)
+10. Customer Success — Customer Success Manager (MGR-010)
+11. Content & Media — Content Manager (MGR-011)
+12. Design & UX — Design Manager (MGR-012)
+13. Legal & Compliance — Legal & Compliance Manager (MGR-013)
+14. HR & Talent — People Manager (MGR-014)
+15. Automation & Quality — Automation & QA Manager (MGR-015)
 
 ## 4. Task Management
 - Maintain task priorities.
