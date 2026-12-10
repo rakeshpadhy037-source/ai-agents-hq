@@ -264,3 +264,35 @@ def test_task_lease_attempt_limit_marks_task_failed(client, monkeypatch):
     task = next(row for row in client.get("/api/v1/tasks").json()["tasks"] if row["task_id"] == task_id)
     assert task["status"] == "failed"
     assert task["attempt_count"] == 3
+
+
+
+def test_owner_can_queue_a_bounded_commander_plan(client):
+    commander_token = provision_agent(client, "CMD-001")
+    provision_agent(client, "COS-001", initialize=False)
+    response = client.post("/api/v1/commander/plan", json={
+        "goal": "Build and test a secure mobile app authentication flow."
+    })
+    assert response.status_code == 201
+    body = response.json()
+    assert body["status"] == "queued_for_commander"
+    assert body["execution_started"] is False
+    assert body["plan"]["planning_mode"] == "deterministic_draft"
+    assert body["plan"]["autonomous_reasoning"] is False
+    assert body["plan"]["suggested_department"] == "Engineering"
+    assert body["plan"]["steps"][1]["owner"] == "COS-001"
+    tasks = client.get("/api/v1/tasks").json()["tasks"]
+    queued = next(task for task in tasks if task["task_id"] == body["task_id"])
+    assert queued["agent_id"] == "CMD-001"
+    assert queued["status"] == "pending"
+    assert queued["title"].startswith("Plan:")
+    assert commander_token.startswith("aihq_agent_")
+
+
+def test_commander_plan_requires_configured_commander(client):
+    provision_agent(client, "COS-001")
+    response = client.post("/api/v1/commander/plan", json={
+        "goal": "Prepare a bounded project review."
+    })
+    assert response.status_code == 409
+    assert "Configure the AI Commander" in response.json()["detail"]
