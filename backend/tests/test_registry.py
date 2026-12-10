@@ -106,3 +106,27 @@ def test_owner_can_create_list_and_archive_knowledge(client):
     archived = client.delete(f"/api/v1/knowledge/{record_id}")
     assert archived.status_code == 200
     assert client.get("/api/v1/knowledge").json()["total"] == 0
+
+
+def test_owner_knowledge_search_can_find_confidential_records_and_is_bounded(client):
+    for title, sensitivity in [
+        ("Private security plan", "confidential"),
+        ("Public security checklist", "public"),
+    ]:
+        response = client.post("/api/v1/knowledge", json={
+            "title": title, "content": "Searchable security notes.",
+            "category": "security", "sensitivity": sensitivity,
+        })
+        assert response.status_code == 201
+
+    found = client.get("/api/v1/knowledge?q=private&limit=1")
+    assert found.status_code == 200
+    assert found.json()["total"] == 1
+    assert found.json()["records"][0]["title"] == "Private security plan"
+    assert found.json()["records"][0]["sensitivity"] == "confidential"
+
+    no_match = client.get("/api/v1/knowledge?q=not-present")
+    assert no_match.status_code == 200
+    assert no_match.json()["total"] == 0
+    assert client.get("/api/v1/knowledge?limit=101").status_code == 422
+    assert client.get("/api/v1/knowledge?q=x").status_code == 422
