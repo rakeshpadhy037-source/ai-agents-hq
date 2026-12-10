@@ -109,6 +109,7 @@ def test_owner_can_create_list_and_archive_knowledge(client):
 
 
 def test_owner_knowledge_search_can_find_confidential_records_and_is_bounded(client):
+    owner_client(client)
     for title, sensitivity in [
         ("Private security plan", "confidential"),
         ("Public security checklist", "public"),
