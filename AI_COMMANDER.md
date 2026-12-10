@@ -75,5 +75,8 @@ The first working version must support:
 Support coordination of all 108 defined agent roles.
 
 ## 11. Current Status
-Specification created.
-Functional implementation: Pending.
+Specification and partial API implementation.
+- Owner-authenticated deterministic plan drafts can be queued for a configured Commander.
+- Owners can inspect plan status, nested task delegation and deterministic result roll-ups.
+- Authenticated agent identity includes canonical role metadata for role-specific worker prompts.
+- Autonomous reasoning, autonomous planning/refinement and always-on Commander operation remain unimplemented; provider calls are opt-in and disabled by default.
