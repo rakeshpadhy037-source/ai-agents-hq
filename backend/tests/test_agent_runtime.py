@@ -430,3 +430,40 @@ def test_commander_workflow_endpoint_hides_non_plan_tasks(client):
         f"/api/v1/commander/plans/{ordinary.json()['task_id']}/workflow"
     ).status_code == 404
     assert client.get("/api/v1/commander/plans/not-a-real-id/workflow").status_code == 404
+
+
+
+def test_commander_workflow_rollup_flags_failed_child_for_owner(client):
+    commander_token = provision_agent(client, "CMD-001")
+    chief_token = provision_agent(client, "COS-001", initialize=False)
+    planned = client.post("/api/v1/commander/plan", json={
+        "goal": "Coordinate a bounded operations review."
+    })
+    root_id = planned.json()["task_id"]
+    commander_headers = {"Authorization": f"Bearer {commander_token}"}
+    chief_headers = {"Authorization": f"Bearer {chief_token}"}
+    assert client.post("/api/v1/agent-runtime/tasks/claim", headers=commander_headers).json()["task"]["task_id"] == root_id
+    delegated = client.post(
+        f"/api/v1/agent-runtime/tasks/{root_id}/delegate",
+        json={"agent_id": "COS-001", "title": "Review operations",
+              "input_text": "Review and report any blockers."},
+        headers=commander_headers,
+    )
+    assert delegated.status_code == 201
+    child_id = delegated.json()["task_id"]
+    assert client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers).json()["task"]["task_id"] == child_id
+    failed = client.post(
+        f"/api/v1/agent-runtime/tasks/{child_id}/fail",
+        json={"reason": "Required evidence is unavailable."},
+        headers=chief_headers,
+    )
+    assert failed.status_code == 200
+
+    workflow = client.get(f"/api/v1/commander/plans/{root_id}/workflow")
+    assert workflow.status_code == 200
+    body = workflow.json()
+    assert body["workflow_status"] == "needs_attention"
+    assert body["consolidated_results"]["is_final"] is False
+    assert body["consolidated_results"]["counts"]["failed"] == 1
+    assert body["consolidated_results"]["failed_tasks"][0]["task_id"] == child_id
+    assert body["consolidated_results"]["counts"]["open"] == 1
