@@ -128,7 +128,26 @@ private fun AgentsHqApp(api: ApiClient) {
                                 }
                             })
                         1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
-                        2 -> TasksScreen(tasks, onRefresh = { refreshAll() })
+                        2 -> TasksScreen(
+                            tasks = tasks,
+                            onRefresh = { refreshAll() },
+                            onCreateTask = { agentId, title, inputText ->
+                                launchRequest {
+                                    val result = withContext(Dispatchers.IO) {
+                                        api.createTask(agentId, title, inputText)
+                                    }
+                                    notice = "Task created: ${result.optString("task_id")}"
+                                    refreshAllData()
+                                }
+                            },
+                            onCancelTask = { taskId ->
+                                launchRequest {
+                                    withContext(Dispatchers.IO) { api.cancelTask(taskId) }
+                                    notice = "Task cancelled."
+                                    refreshAllData()
+                                }
+                            }
+                        )
                         else -> SecurityScreen(onLogout = {
                             launchRequest {
                                 withContext(Dispatchers.IO) { api.logout() }
@@ -264,25 +283,78 @@ private fun AgentsScreen(agents: List<JSONObject>, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun TasksScreen(tasks: List<JSONObject>, onRefresh: () -> Unit) {
+private fun TasksScreen(
+    tasks: List<JSONObject>,
+    onRefresh: () -> Unit,
+    onCreateTask: (String, String, String) -> Unit,
+    onCancelTask: (String) -> Unit
+) {
+    var showCreate by remember { mutableStateOf(false) }
+    var agentId by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var inputText by remember { mutableStateOf("") }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column { Text("Task queue", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${tasks.size} recent tasks", color = Muted) }
-            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
+            Column {
+                Text("Task queue", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("${tasks.size} recent tasks", color = Muted)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
+                IconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create task", tint = Accent) }
+            }
         }
-        if (tasks.isEmpty()) Text("No tasks yet. Task creation controls will be added next.", color = Muted, modifier = Modifier.padding(top = 20.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (tasks.isEmpty()) Text("No tasks yet. Create a task for a configured agent.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(tasks) { task ->
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        Text(task.optString("title"), fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(task.optString("title"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            StatusPill(task.optString("status"))
+                        }
                         Text("Agent ${task.optString("agent_id")}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(6.dp))
-                        StatusPill(task.optString("status"))
+                        if (task.optString("status") in listOf("pending", "claimed")) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { onCancelTask(task.optString("task_id")) }) {
+                                Icon(Icons.Default.Cancel, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Cancel task")
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("Assign a task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Assign only to a configured agent role.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(agentId, { agentId = it }, label = { Text("Agent ID (e.g. A001)") }, singleLine = true)
+                    OutlinedTextField(title, { title = it }, label = { Text("Task title") }, singleLine = true)
+                    OutlinedTextField(inputText, { inputText = it }, label = { Text("Task instructions") }, minLines = 3, maxLines = 5)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = agentId.isNotBlank() && title.isNotBlank() && inputText.isNotBlank(),
+                    onClick = {
+                        onCreateTask(agentId, title, inputText)
+                        showCreate = false
+                        agentId = ""
+                        title = ""
+                        inputText = ""
+                    }
+                ) { Text("Create task") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+        )
     }
 }
 
