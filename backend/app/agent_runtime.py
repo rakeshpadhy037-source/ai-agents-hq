@@ -458,3 +458,88 @@ def get_commander_plan(
         "created_at": task.created_at.isoformat(),
         "completed_at": task.completed_at.isoformat() if task.completed_at else None,
     }
+
+
+
+@router.get("/commander/plans/{task_id}/workflow")
+def get_commander_plan_workflow(
+    task_id: str,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Return an owner-scoped delegation tree and deterministic result roll-up."""
+    owner, _ = current
+    root = db.get(AgentTask, task_id)
+    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\\n"
+    if (root is None or root.assigned_agent_id != "CMD-001"
+            or root.created_by_owner_id != owner.id or not root.input_text.startswith(prefix)):
+        raise HTTPException(status_code=404, detail="Commander plan not found")
+
+    visited: set[str] = set()
+    completed_outputs: list[dict[str, str]] = []
+    failed_tasks: list[dict[str, str]] = []
+    open_tasks: list[dict[str, str]] = []
+    node_count = 0
+
+    def build_node(task: AgentTask, depth: int = 0) -> dict[str, object]:
+        nonlocal node_count
+        if task.id in visited or depth > 12 or node_count >= 250:
+            return {"task_id": task.id, "agent_id": task.assigned_agent_id,
+                    "title": task.title, "status": task.status, "truncated": True,
+                    "children": []}
+        visited.add(task.id)
+        node_count += 1
+        node = {
+            "task_id": task.id,
+            "agent_id": task.assigned_agent_id,
+            "title": task.title,
+            "status": task.status,
+            "result_text": task.result_text,
+            "failure_reason": task.failure_reason,
+            "attempt_count": task.attempt_count,
+            "max_attempts": task.max_attempts,
+            "children": [],
+        }
+        summary = {"task_id": task.id, "agent_id": task.assigned_agent_id,
+                   "title": task.title}
+        if task.status == "completed" and task.result_text:
+            completed_outputs.append({**summary, "result_text": task.result_text})
+        elif task.status == "failed":
+            failed_tasks.append({**summary, "reason": task.failure_reason or "Task failed"})
+        elif task.status not in {"cancelled", "completed"}:
+            open_tasks.append({**summary, "status": task.status})
+        children = db.scalars(
+            select(AgentTask).where(AgentTask.parent_task_id == task.id)
+            .order_by(AgentTask.created_at, AgentTask.id).limit(251)
+        ).all()
+        node["children"] = [build_node(child, depth + 1) for child in children[:250]]
+        return node
+
+    tree = build_node(root)
+    if failed_tasks:
+        workflow_status = "needs_attention"
+    elif open_tasks:
+        workflow_status = "in_progress"
+    elif root.status == "completed":
+        workflow_status = "completed"
+    else:
+        workflow_status = root.status
+
+    return {
+        "task_id": root.id,
+        "workflow_status": workflow_status,
+        "tree": tree,
+        "consolidated_results": {
+            "completed_outputs": completed_outputs,
+            "failed_tasks": failed_tasks,
+            "open_tasks": open_tasks,
+            "counts": {
+                "completed": len(completed_outputs),
+                "failed": len(failed_tasks),
+                "open": len(open_tasks),
+                "nodes_included": node_count,
+            },
+            "is_final": workflow_status == "completed",
+            "note": "Deterministic roll-up of recorded task results; no AI-generated synthesis is claimed.",
+        },
+    }
