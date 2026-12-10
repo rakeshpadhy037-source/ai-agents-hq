@@ -28,9 +28,10 @@ from app.security import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # create_all is a bootstrap convenience for this first local foundation.
-    # Use versioned migrations before production deployment.
-    Base.metadata.create_all(bind=engine)
+    # Local development/tests retain automatic schema creation for convenience.
+    # Production schema changes are applied explicitly with: alembic upgrade head.
+    if settings.environment != "production":
+        Base.metadata.create_all(bind=engine)
     yield
 
 
