@@ -19,7 +19,7 @@ internal fun validateApiRequestPath(path: String) {
         rawPath.startsWith("/") && !rawPath.startsWith("//") &&
         rawPath.split('/').none { it == ".." } &&
         !lowerPath.contains("%2e") && !lowerPath.contains("%2f") &&
-        !lowerPath.contains("%5c") && '\\\\' !in rawPath &&
+        !lowerPath.contains("%5c") && '\\' !in rawPath &&
         apiPath.rawFragment == null) {
         "Invalid API request path."
     }
