@@ -152,10 +152,10 @@ class ApiClient(context: android.content.Context) {
             .put("category", category.trim()).put("sensitivity", sensitivity)
     )
     fun provisionCredential(agentId: String, ttlDays: Int = 30) = request(
-        "/api/v1/registry/${agentId}/credentials", "POST", JSONObject().put("ttl_days", ttlDays)
+        "/api/v1/registry/${encodeApiPathSegment(agentId)}/credentials", "POST", JSONObject().put("ttl_days", ttlDays)
     )
     fun updateAgentStatus(agentId: String, status: String) = request(
-        "/api/v1/registry/${agentId}/status", "PATCH", JSONObject().put("status", status)
+        "/api/v1/registry/${encodeApiPathSegment(agentId)}/status", "PATCH", JSONObject().put("status", status)
     )
     fun revokeCredential(agentId: String) = request("/api/v1/registry/${agentId}/credentials", "DELETE")
     fun createTask(agentId: String, title: String, inputText: String) = request(
@@ -163,7 +163,7 @@ class ApiClient(context: android.content.Context) {
         JSONObject().put("agent_id", agentId.trim())
             .put("title", title.trim()).put("input_text", inputText.trim())
     )
-    fun cancelTask(taskId: String) = request("/api/v1/tasks/${taskId}/cancel", "POST", JSONObject())
+    fun cancelTask(taskId: String) = request("/api/v1/tasks/${encodeApiPathSegment(taskId)}/cancel", "POST", JSONObject())
     fun bootstrapRegistry() = request("/api/v1/registry/bootstrap", "POST", JSONObject())
     fun logout() = request("/api/v1/auth/logout", "POST", JSONObject())
 }
