@@ -67,11 +67,11 @@ Total: 108 AI Agent roles.
 - Parent completion waits for unresolved child work. Owner cancellation cascades through pending/claimed descendants.
 - Task claims now use five-minute renewable leases, authenticated heartbeats and a three-attempt ceiling. Expired leases are recovered to the queue or marked failed at the retry limit, with audit events.
 - A text-only opt-in worker exists. It is disabled by default and has no external tools; transient worker failures use bounded exponential backoff.
-- Owner-authenticated `/commander/plan` now creates a deterministic, non-executing plan draft and queues a parent task for a configured Commander. It uses canonical department routing, states that autonomous reasoning is off, and does not perform side effects. The Commander still needs a trusted worker/provider and follow-on implementation to refine plans autonomously.
+- Owner-authenticated `/commander/plan` creates a deterministic, non-executing plan draft and queues a parent task for a configured Commander. `GET /commander/plans/{task_id}` lets the owner track its status, retry count, draft and eventual worker result. It uses canonical department routing, states that autonomous reasoning is off, and does not perform side effects. The Commander still needs a trusted worker/provider and follow-on implementation to refine plans autonomously.
 - A full workflow scheduler, event bus, durable distributed worker coordination, autonomous Commander reasoning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
-- Latest previously verified backend CI run: 44 tests passed. Alembic migration checks are configured in CI; a fresh post-migration backend run has not yet been verified.
+- Backend CI run #101 passed, including the complete backend test suite and fresh-database Alembic migration/model-parity checks. The latest Commander plan lifecycle additions are awaiting their own CI run.
 - Alembic baseline revision `0001_initial_schema` now versions all current tables and indexes. Production startup no longer calls `create_all()`; deployments must explicitly run `alembic upgrade head`.
 - Security controls are tested, but independent security review, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
 
