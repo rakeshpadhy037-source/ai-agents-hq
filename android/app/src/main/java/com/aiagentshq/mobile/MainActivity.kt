@@ -458,6 +458,7 @@ private fun TasksScreen(
     var agentId by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var inputText by remember { mutableStateOf("") }
+    var expandedTaskId by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -473,16 +474,44 @@ private fun TasksScreen(
         if (tasks.isEmpty()) Text("No tasks yet. Create a task for a configured agent.", color = Muted, modifier = Modifier.padding(top = 20.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(tasks) { task ->
+                val taskId = task.optString("task_id")
+                val children = tasks.filter { it.optString("parent_task_id") == taskId }
+                val expanded = expandedTaskId == taskId
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(task.optString("title"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             StatusPill(task.optString("status"))
                         }
-                        Text("Agent ${task.optString("agent_id")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Agent ${task.optString("agent_id")} · Attempts ${task.optInt("attempt_count")}/${task.optInt("max_attempts")}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        if (task.optString("parent_task_id").isNotBlank()) {
+                            Text("Parent task: ${task.optString("parent_task_id")}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = { expandedTaskId = if (expanded) "" else taskId }) {
+                            Text(if (expanded) "Hide details" else "View details · ${children.size} child tasks")
+                        }
+                        if (expanded) {
+                            Text("Created by: " + task.optString("created_by_agent_id").ifBlank { "OWNER" }, color = Muted, style = MaterialTheme.typography.labelSmall)
+                            if (task.optString("result_text").isNotBlank()) {
+                                Text("Result: " + task.optString("result_text"), color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 5)
+                            }
+                            if (task.optString("failure_reason").isNotBlank()) {
+                                Text("Failure: " + task.optString("failure_reason"), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                            }
+                            if (children.isNotEmpty()) {
+                                Text("Delegated work", color = Accent, fontWeight = FontWeight.SemiBold)
+                                children.forEach { child ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(child.optString("title"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                        Text(child.optString("agent_id"), color = Muted, style = MaterialTheme.typography.labelSmall)
+                                        Spacer(Modifier.width(6.dp))
+                                        StatusPill(child.optString("status"))
+                                    }
+                                }
+                            }
+                        }
                         if (task.optString("status") in listOf("pending", "claimed")) {
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedButton(onClick = { onCancelTask(task.optString("task_id")) }) {
+                            OutlinedButton(onClick = { onCancelTask(taskId) }) {
                                 Icon(Icons.Default.Cancel, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("Cancel task")
