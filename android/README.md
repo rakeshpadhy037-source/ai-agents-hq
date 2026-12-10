@@ -8,6 +8,7 @@ Native Android application using Kotlin, Jetpack Compose and Material 3.
 - API redirects are disabled so session cookies and bootstrap headers cannot be forwarded to another host.
 - Create and cancel owner-assigned tasks from the mobile task queue.
 - In-memory cookie handling and CSRF header propagation for state-changing requests.
+- API response bodies are limited to 1 MiB before UTF-8 decoding to prevent unexpectedly large responses from consuming unbounded memory; the size-limit reader has dedicated unit tests.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
 - Owner Security screen to create/revoke exact permission grants, issue short-lived approvals (1–30 minutes), and review recent audit events.
 - Local sign-out always clears the in-memory session cookie, even when the backend cannot be reached; the UI reports when server-side revocation could not be confirmed.
