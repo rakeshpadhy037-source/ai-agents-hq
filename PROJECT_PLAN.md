@@ -47,7 +47,7 @@ Total: 108 AI Agent roles.
 ## Verified implementation status
 
 ### Phase 1 — Foundation (substantial foundation implemented; production gates remain)
-- Native Android client foundation added in `android/` with Kotlin, Jetpack Compose, owner sign-in, cookie/CSRF handling, dashboard summary, registry and task views. Android CI run #15 passed; debug APK artifact `ai-agents-hq-debug-apk` was uploaded and its ZIP was inspected to confirm it contains `app-debug.apk`. This is a debug build only; no release signing, installation or device validation yet.
+- Native Android client foundation added in `android/` with Kotlin, Jetpack Compose, owner sign-in, cookie/CSRF handling, dashboard summary, registry, task views, and a read-only Security tab for permission grants, owner approvals and audit events. Android CI run #17 passed; the latest debug APK artifact `ai-agents-hq-debug-apk` was downloaded and inspected to confirm it contains `app-debug.apk`. This is a debug build only; no release signing, installation or device validation yet.
 - FastAPI backend, owner bootstrap/login, Argon2 password hashing, opaque database sessions, logout/revocation, CSRF checks on owner mutations, database-backed login lockout, baseline security response headers.
 - Exact permission grants, time-limited single-use owner approvals, audit logging and a local-only execution gateway. External side effects remain blocked.
 - Responsive owner console served from FastAPI on the same origin.
