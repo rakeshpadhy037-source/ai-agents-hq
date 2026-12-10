@@ -29,3 +29,9 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-agents-hq-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
