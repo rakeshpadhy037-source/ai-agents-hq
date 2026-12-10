@@ -106,13 +106,31 @@ async def run_once(config: WorkerConfig | None = None) -> bool:
     return True
 
 
-async def run_forever(poll_seconds: float = 3.0) -> None:
+def retry_delay(failures: int, poll_seconds: float = 3.0, max_backoff_seconds: float = 60.0) -> float:
+    """Bounded exponential delay for transient worker/API failures."""
+    safe_failures = max(1, min(int(failures), 16))
+    base = max(0.5, float(poll_seconds))
+    ceiling = max(base, float(max_backoff_seconds))
+    return min(ceiling, base * (2 ** (safe_failures - 1)))
+
+
+async def run_forever(poll_seconds: float = 3.0, max_backoff_seconds: float = 60.0) -> None:
     config = WorkerConfig.from_env()
     config.validate()
+    consecutive_failures = 0
     while True:
-        worked = await run_once(config)
-        if not worked:
-            await asyncio.sleep(poll_seconds)
+        try:
+            worked = await run_once(config)
+            consecutive_failures = 0
+            if not worked:
+                await asyncio.sleep(max(0.5, poll_seconds))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Keep the worker process alive during temporary API/provider outages.
+            # The task execution path records a failure when it can reach the API.
+            consecutive_failures += 1
+            await asyncio.sleep(retry_delay(consecutive_failures, poll_seconds, max_backoff_seconds))
 
 
 def main() -> None:
