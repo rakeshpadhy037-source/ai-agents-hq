@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,8 @@ private fun AgentsHqApp(api: ApiClient) {
     var approvals by remember { mutableStateOf(emptyList<JSONObject>()) }
     var auditEvents by remember { mutableStateOf(emptyList<JSONObject>()) }
     var knowledgeRecords by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var credentialAgentId by remember { mutableStateOf("") }
+    var oneTimeCredential by remember { mutableStateOf("") }
 
     fun launchRequest(block: suspend () -> Unit) {
         scope.launch {
@@ -146,7 +149,25 @@ private fun AgentsHqApp(api: ApiClient) {
                                     refreshAllData()
                                 }
                             })
-                        1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
+                        1 -> AgentsScreen(
+                            agents = agents,
+                            onRefresh = { refreshAll() },
+                            onProvision = { agentId ->
+                                launchRequest {
+                                    val result = withContext(Dispatchers.IO) { api.provisionCredential(agentId) }
+                                    notice = "Credential created for $agentId. Copy it now; it will not be shown again."
+                                    credentialAgentId = agentId
+                                    oneTimeCredential = result.optString("credential")
+                                }
+                            },
+                            onStatusChange = { agentId, status ->
+                                launchRequest {
+                                    withContext(Dispatchers.IO) { api.updateAgentStatus(agentId, status) }
+                                    notice = "$agentId status changed to $status."
+                                    refreshAllData()
+                                }
+                            }
+                        )
                         2 -> TasksScreen(
                             tasks = tasks,
                             onRefresh = { refreshAll() },
@@ -212,6 +233,21 @@ private fun AgentsHqApp(api: ApiClient) {
                     }
                 }
             }
+        }
+        if (oneTimeCredential.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { oneTimeCredential = ""; credentialAgentId = "" },
+                title = { Text("One-time agent credential") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("$credentialAgentId · save this now. It will not be displayed again.")
+                        SelectionContainer { Text(oneTimeCredential, style = MaterialTheme.typography.bodySmall) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { oneTimeCredential = ""; credentialAgentId = "" }) { Text("I saved it") }
+                }
+            )
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Accent)
       }
@@ -298,7 +334,13 @@ private fun DashboardScreen(
 }
 
 @Composable
-private fun AgentsScreen(agents: List<JSONObject>, onRefresh: () -> Unit) {
+private fun AgentsScreen(
+    agents: List<JSONObject>,
+    onRefresh: () -> Unit,
+    onProvision: (String) -> Unit,
+    onStatusChange: (String, String) -> Unit
+) {
+    var confirmAgentId by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column { Text("Agent directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${agents.size} registered roles", color = Muted) }
@@ -315,10 +357,39 @@ private fun AgentsScreen(agents: List<JSONObject>, onRefresh: () -> Unit) {
                         }
                         Text("${agent.optString("agent_id")} · ${agent.optString("agent_type")}", color = Accent, style = MaterialTheme.typography.labelSmall)
                         Text(agent.optString("department"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Reports to: " + agent.optString("reports_to"), color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (agent.optString("status") in listOf("planned", "configured", "testing")) {
+                                OutlinedButton(onClick = { confirmAgentId = agent.optString("agent_id") }) {
+                                    Icon(Icons.Default.Key, null)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Provision / rotate")
+                                }
+                            }
+                            if (agent.optString("status") == "configured" || agent.optString("status") == "testing") {
+                                TextButton(onClick = { onStatusChange(agent.optString("agent_id"), "paused") }) { Text("Pause") }
+                            } else if (agent.optString("status") == "paused") {
+                                TextButton(onClick = { onStatusChange(agent.optString("agent_id"), "configured") }) { Text("Resume") }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+    if (confirmAgentId.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { confirmAgentId = "" },
+            title = { Text("Rotate agent credential?") },
+            text = { Text("This creates a new one-time credential for $confirmAgentId and immediately revokes any previous credential. The role will remain configured, not active.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onProvision(confirmAgentId)
+                    confirmAgentId = ""
+                }) { Text("Provision credential") }
+            },
+            dismissButton = { TextButton(onClick = { confirmAgentId = "" }) { Text("Cancel") } }
+        )
     }
 }
 
