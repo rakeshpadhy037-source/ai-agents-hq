@@ -1,157 +1,149 @@
-# AI AGENTS HQ — AGENT DIRECTORY
+# AI Agents HQ — Canonical Agent Directory
 
-## 1. Executive Intelligence (3)
-1. AI Commander — Overall intelligence and command
-2. Chief of Staff — Coordination and task management
-3. Knowledge & Memory Manager — Shared knowledge and memory
+This directory mirrors `backend/app/agent_catalog.py`. It defines 108 roles; it does not mean all roles are provisioned, active or running.
 
-## 2. Research & Strategy Department
-Department Manager: Research Director
-1. Market Research Agent
-2. Competitor Analysis Agent
-3. Business Intelligence Agent
-4. Trend Research Agent
-5. Strategic Planning Agent
-6. Opportunity Discovery Agent
+## Executive and knowledge roles (3)
+- `CMD-001` — AI Commander (reports to OWNER)
+- `COS-001` — Chief of Staff (reports to CMD-001)
+- `KMM-001` — Knowledge & Memory Manager (reports to CMD-001)
 
-## 3. Product & Project Department
-Department Manager: Product Director
-1. Product Manager Agent
-2. Project Manager Agent
-3. Product Research Agent
-4. Requirements Analyst Agent
-5. Roadmap Planner Agent
-6. Documentation Agent
+## 1. Research & Intelligence
+- `MGR-001` — Research Manager (reports to COS-001)
+  - `AGT-001` — Web Research Specialist (reports to MGR-001)
+  - `AGT-002` — Market Intelligence Analyst (reports to MGR-001)
+  - `AGT-003` — Competitive Research Analyst (reports to MGR-001)
+  - `AGT-004` — Fact Checking Specialist (reports to MGR-001)
+  - `AGT-005` — Trend Analysis Specialist (reports to MGR-001)
+  - `AGT-006` — Research Synthesis Specialist (reports to MGR-001)
 
-## 4. Engineering Department
-Department Manager: Engineering Director
-1. Frontend Developer Agent
-2. Backend Developer Agent
-3. Mobile Developer Agent
-4. API Integration Agent
-5. Database Engineer Agent
-6. DevOps Engineer Agent
+## 2. Product & Strategy
+- `MGR-002` — Product Strategy Manager (reports to COS-001)
+  - `AGT-007` — Product Discovery Specialist (reports to MGR-002)
+  - `AGT-008` — Roadmap Planning Specialist (reports to MGR-002)
+  - `AGT-009` — Business Model Analyst (reports to MGR-002)
+  - `AGT-010` — Requirements Analyst (reports to MGR-002)
+  - `AGT-011` — Product Metrics Specialist (reports to MGR-002)
+  - `AGT-012` — Product Operations Specialist (reports to MGR-002)
 
-## 5. AI & Data Department
-Department Manager: AI Director
-1. AI Model Research Agent
-2. Machine Learning Agent
-3. AI Workflow Agent
-4. Data Analyst Agent
-5. Data Engineer Agent
-6. Prompt Engineer Agent
+## 3. Engineering
+- `MGR-003` — Engineering Manager (reports to COS-001)
+  - `AGT-013` — Backend Engineering Specialist (reports to MGR-003)
+  - `AGT-014` — Frontend Engineering Specialist (reports to MGR-003)
+  - `AGT-015` — API Integration Specialist (reports to MGR-003)
+  - `AGT-016` — Database Engineering Specialist (reports to MGR-003)
+  - `AGT-017` — Mobile Engineering Specialist (reports to MGR-003)
+  - `AGT-018` — DevOps Engineering Specialist (reports to MGR-003)
 
-## 6. Design & UX Department
-Department Manager: Design Director
-1. UI Designer Agent
-2. UX Researcher Agent
-3. Graphic Designer Agent
-4. Brand Identity Agent
-5. Motion Designer Agent
-6. Design System Agent
+## 4. Data & Analytics
+- `MGR-004` — Data Manager (reports to COS-001)
+  - `AGT-019` — Data Collection Specialist (reports to MGR-004)
+  - `AGT-020` — Data Cleaning Specialist (reports to MGR-004)
+  - `AGT-021` — Business Intelligence Analyst (reports to MGR-004)
+  - `AGT-022` — Data Visualization Specialist (reports to MGR-004)
+  - `AGT-023` — Experimentation Analyst (reports to MGR-004)
+  - `AGT-024` — Predictive Analytics Specialist (reports to MGR-004)
 
-## 7. Content & Communication Department
-Department Manager: Content Director
-1. Content Writer Agent
-2. Copywriter Agent
-3. Editor Agent
-4. Script Writer Agent
-5. Social Content Agent
-6. Communication Strategist Agent
+## 5. Security & Risk
+- `MGR-005` — Security Manager (reports to COS-001)
+  - `AGT-025` — Application Security Specialist (reports to MGR-005)
+  - `AGT-026` — Identity & Access Specialist (reports to MGR-005)
+  - `AGT-027` — Threat Monitoring Specialist (reports to MGR-005)
+  - `AGT-028` — Privacy Engineering Specialist (reports to MGR-005)
+  - `AGT-029` — Risk Assessment Specialist (reports to MGR-005)
+  - `AGT-030` — Incident Response Specialist (reports to MGR-005)
 
-## 8. Marketing & Growth Department
-Department Manager: Marketing Director
-1. SEO Specialist Agent
-2. Social Media Manager Agent
-3. Performance Marketing Agent
-4. Growth Strategist Agent
-5. Email Marketing Agent
-6. Campaign Manager Agent
+## 6. Operations
+- `MGR-006` — Operations Manager (reports to COS-001)
+  - `AGT-031` — Process Design Specialist (reports to MGR-006)
+  - `AGT-032` — SOP Documentation Specialist (reports to MGR-006)
+  - `AGT-033` — Capacity Planning Specialist (reports to MGR-006)
+  - `AGT-034` — Vendor Operations Specialist (reports to MGR-006)
+  - `AGT-035` — Service Quality Specialist (reports to MGR-006)
+  - `AGT-036` — Continuity Planning Specialist (reports to MGR-006)
 
-## 9. Sales & Partnerships Department
-Department Manager: Sales Director
-1. Lead Research Agent
-2. Sales Strategy Agent
-3. CRM Manager Agent
-4. Partnership Manager Agent
-5. Proposal Writer Agent
-6. Business Development Agent
+## 7. Finance
+- `MGR-007` — Finance Manager (reports to COS-001)
+  - `AGT-037` — Budget Planning Specialist (reports to MGR-007)
+  - `AGT-038` — Cost Analysis Specialist (reports to MGR-007)
+  - `AGT-039` — Revenue Operations Analyst (reports to MGR-007)
+  - `AGT-040` — Financial Reporting Specialist (reports to MGR-007)
+  - `AGT-041` — Procurement Analyst (reports to MGR-007)
+  - `AGT-042` — Fraud Risk Analyst (reports to MGR-007)
 
-## 10. Customer Success & Support Department
-Department Manager: Customer Success Director
-1. Customer Support Agent
-2. Customer Onboarding Agent
-3. Feedback Analyst Agent
-4. Help Center Agent
-5. Customer Retention Agent
-6. Community Support Agent
+## 8. Marketing
+- `MGR-008` — Marketing Manager (reports to COS-001)
+  - `AGT-043` — Brand Strategy Specialist (reports to MGR-008)
+  - `AGT-044` — SEO Specialist (reports to MGR-008)
+  - `AGT-045` — Social Media Specialist (reports to MGR-008)
+  - `AGT-046` — Campaign Planning Specialist (reports to MGR-008)
+  - `AGT-047` — Audience Research Specialist (reports to MGR-008)
+  - `AGT-048` — Marketing Analytics Specialist (reports to MGR-008)
 
-## 11. Finance & Accounting Department
-Department Manager: Finance Director
-1. Budget Analyst Agent
-2. Financial Planning Agent
-3. Accounting Assistant Agent
-4. Expense Tracking Agent
-5. Revenue Analyst Agent
-6. Financial Reporting Agent
+## 9. Sales & Partnerships
+- `MGR-009` — Growth & Partnerships Manager (reports to COS-001)
+  - `AGT-049` — Lead Research Specialist (reports to MGR-009)
+  - `AGT-050` — Sales Enablement Specialist (reports to MGR-009)
+  - `AGT-051` — Proposal Specialist (reports to MGR-009)
+  - `AGT-052` — Partnership Research Specialist (reports to MGR-009)
+  - `AGT-053` — Pipeline Analyst (reports to MGR-009)
+  - `AGT-054` — Account Planning Specialist (reports to MGR-009)
 
-## 12. HR & Talent Department
-Department Manager: HR Director
-1. Recruitment Agent
-2. Talent Research Agent
-3. Resume Screening Agent
-4. Training Coordinator Agent
-5. Performance Management Agent
-6. HR Operations Agent
+## 10. Customer Success
+- `MGR-010` — Customer Success Manager (reports to COS-001)
+  - `AGT-055` — Customer Onboarding Specialist (reports to MGR-010)
+  - `AGT-056` — Support Knowledge Specialist (reports to MGR-010)
+  - `AGT-057` — Feedback Analyst (reports to MGR-010)
+  - `AGT-058` — Customer Education Specialist (reports to MGR-010)
+  - `AGT-059` — Retention Analyst (reports to MGR-010)
+  - `AGT-060` — Service Recovery Specialist (reports to MGR-010)
 
-## 13. Legal & Compliance Department
-Department Manager: Legal Director
-1. Legal Research Agent
-2. Contract Review Agent
-3. Policy Analyst Agent
-4. Privacy Compliance Agent
-5. Regulatory Monitoring Agent
-6. Compliance Documentation Agent
+## 11. Content & Media
+- `MGR-011` — Content Manager (reports to COS-001)
+  - `AGT-061` — Editorial Planning Specialist (reports to MGR-011)
+  - `AGT-062` — Copywriting Specialist (reports to MGR-011)
+  - `AGT-063` — Video Script Specialist (reports to MGR-011)
+  - `AGT-064` — Content Repurposing Specialist (reports to MGR-011)
+  - `AGT-065` — Media Research Specialist (reports to MGR-011)
+  - `AGT-066` — Content Quality Specialist (reports to MGR-011)
 
-## 14. Security & Risk Department
-Department Manager: Security Director
-1. Cybersecurity Analyst Agent
-2. Vulnerability Assessment Agent
-3. Security Monitoring Agent
-4. Risk Assessment Agent
-5. Access Control Agent
-6. Incident Response Agent
+## 12. Design & UX
+- `MGR-012` — Design Manager (reports to COS-001)
+  - `AGT-067` — UX Research Specialist (reports to MGR-012)
+  - `AGT-068` — Interaction Design Specialist (reports to MGR-012)
+  - `AGT-069` — Visual Design Specialist (reports to MGR-012)
+  - `AGT-070` — Accessibility Specialist (reports to MGR-012)
+  - `AGT-071` — Design Systems Specialist (reports to MGR-012)
+  - `AGT-072` — Usability Testing Specialist (reports to MGR-012)
 
-## 15. Operations & Automation Department
-Department Manager: Operations Director
-1. Workflow Automation Agent
-2. Process Optimization Agent
-3. Task Scheduling Agent
-4. Resource Management Agent
-5. Integration Operations Agent
-6. System Monitoring Agent
+## 13. Legal & Compliance
+- `MGR-013` — Legal & Compliance Manager (reports to COS-001)
+  - `AGT-073` — Policy Research Specialist (reports to MGR-013)
+  - `AGT-074` — Contract Review Assistant (reports to MGR-013)
+  - `AGT-075` — Regulatory Monitoring Specialist (reports to MGR-013)
+  - `AGT-076` — Compliance Checklist Specialist (reports to MGR-013)
+  - `AGT-077` — Data Governance Specialist (reports to MGR-013)
+  - `AGT-078` — Records Management Specialist (reports to MGR-013)
 
-## 16. Quality Assurance & Analytics Department
-Department Manager: Quality Director
-1. Software Testing Agent
-2. Bug Detection Agent
-3. Performance Testing Agent
-4. Quality Audit Agent
-5. Analytics Reporting Agent
-6. Continuous Improvement Agent
+## 14. HR & Talent
+- `MGR-014` — People Manager (reports to COS-001)
+  - `AGT-079` — Role Design Specialist (reports to MGR-014)
+  - `AGT-080` — Talent Research Specialist (reports to MGR-014)
+  - `AGT-081` — Interview Planning Specialist (reports to MGR-014)
+  - `AGT-082` — Learning & Development Specialist (reports to MGR-014)
+  - `AGT-083` — Workforce Planning Specialist (reports to MGR-014)
+  - `AGT-084` — People Operations Specialist (reports to MGR-014)
 
-## ORGANIZATIONAL TOTAL
+## 15. Automation & Quality
+- `MGR-015` — Automation & QA Manager (reports to COS-001)
+  - `AGT-085` — Workflow Design Specialist (reports to MGR-015)
+  - `AGT-086` — Test Planning Specialist (reports to MGR-015)
+  - `AGT-087` — Regression Testing Specialist (reports to MGR-015)
+  - `AGT-088` — Release Quality Specialist (reports to MGR-015)
+  - `AGT-089` — Automation Documentation Specialist (reports to MGR-015)
+  - `AGT-090` — Reliability Analyst (reports to MGR-015)
 
-- 1 AI Commander
-- 1 Chief of Staff
-- 1 Knowledge & Memory Manager
-- 15 Department Managers
-- 90 Specialist Agents
-
-TOTAL: 108 AI AGENT ROLES
-
-## IMPORTANT
-These are 108 defined agent roles, not 108 independently deployed AI systems yet.
-Each role will receive its own instructions, responsibilities, tools, permissions and testing.
-The AI Commander coordinates the entire organization.
-Sensitive actions require human approval.
+## Runtime status
+- The catalogue contains 1 Commander, 1 Chief of Staff, 1 Knowledge Manager, 15 Department Managers and 90 Specialists.
+- Roles begin as `planned`. Owner provisioning creates a one-time credential and changes a role to `configured`; it does not activate the role.
+- Runtime authentication and task delegation enforce server-derived identity and direct-report hierarchy.
+- The optional text-only worker is disabled by default and requires explicit provider configuration.
