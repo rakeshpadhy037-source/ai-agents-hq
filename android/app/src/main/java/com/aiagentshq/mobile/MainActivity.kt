@@ -116,28 +116,29 @@ private fun AgentsHqApp(api: ApiClient) {
                 }
                 if (error.isNotBlank()) MessageBanner(error, true)
                 if (notice.isNotBlank()) MessageBanner(notice, false)
-                when (selectedTab) {
-                    0 -> DashboardScreen(summary, agents.size, tasks.size, busy,
-                        onRefresh = { refreshAll() },
-                        onBootstrap = {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (selectedTab) {
+                        0 -> DashboardScreen(summary, agents.size, tasks.size, busy,
+                            onRefresh = { refreshAll() },
+                            onBootstrap = {
+                                launchRequest {
+                                    val r = withContext(Dispatchers.IO) { api.bootstrapRegistry() }
+                                    notice = "108-role catalogue ready. Added ${r.optInt("inserted")} roles."
+                                    refreshAllData()
+                                }
+                            })
+                        1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
+                        2 -> TasksScreen(tasks, onRefresh = { refreshAll() })
+                        else -> SecurityScreen(onLogout = {
                             launchRequest {
-                                val r = withContext(Dispatchers.IO) { api.bootstrapRegistry() }
-                                notice = "108-role catalogue ready. Added ${r.optInt("inserted")} roles."
-                                refreshAllData()
+                                withContext(Dispatchers.IO) { api.logout() }
+                                signedIn = false
+                                ownerEmail = ""
+                                notice = "Signed out."
                             }
                         })
-                    1 -> AgentsScreen(agents, onRefresh = { refreshAll() })
-                    2 -> TasksScreen(tasks, onRefresh = { refreshAll() })
-                    else -> SecurityScreen(onLogout = {
-                        launchRequest {
-                            withContext(Dispatchers.IO) { api.logout() }
-                            signedIn = false
-                            ownerEmail = ""
-                            notice = "Signed out."
-                        }
-                    })
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 NavigationBar(containerColor = Panel) {
                     val items = listOf("Home", "Agents", "Tasks", "Security")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Groups, Icons.Default.CheckCircle, Icons.Default.Shield)
