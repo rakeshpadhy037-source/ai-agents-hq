@@ -84,7 +84,7 @@ class ApiClient(context: android.content.Context) {
                 cookieManager.cookieStore.removeAll()
             }
             val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val text = readBoundedUtf8(stream)
             val json = try {
                 if (text.isBlank()) JSONObject() else JSONObject(text)
             } catch (_: Exception) {
