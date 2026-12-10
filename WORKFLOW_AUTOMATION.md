@@ -30,5 +30,10 @@ Coordinate repeatable workflows across all departments.
 - Every workflow must have a unique ID.
 
 ## Implementation Status
-Workflow design defined.
-Automation engine pending.
+Partial task/workflow engine implemented.
+- Owner-authenticated Commander plan requests create deterministic, non-executing plan drafts and queue a root task for a configured Commander.
+- Agents claim assigned tasks using five-minute leases and authenticated heartbeats; retries are bounded to three attempts.
+- Delegation is restricted to canonical direct reports. Parent completion waits for unresolved children, and owner cancellation cascades to pending/claimed descendants.
+- Owners can inspect nested plan task trees and deterministic roll-ups of recorded results, failures and open tasks.
+- Chief of Staff can inspect its direct child work while holding an active lease.
+- A general trigger/scheduler, event bus, autonomous planning, durable distributed orchestration, always-on workers and external integrations remain unimplemented.
