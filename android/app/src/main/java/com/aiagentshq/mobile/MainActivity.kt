@@ -59,6 +59,7 @@ private fun AgentsHqApp(api: ApiClient) {
     var grants by remember { mutableStateOf(emptyList<JSONObject>()) }
     var approvals by remember { mutableStateOf(emptyList<JSONObject>()) }
     var auditEvents by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var knowledgeRecords by remember { mutableStateOf(emptyList<JSONObject>()) }
 
     fun launchRequest(block: suspend () -> Unit) {
         scope.launch {
@@ -90,6 +91,10 @@ private fun AgentsHqApp(api: ApiClient) {
             (0 until a.length()).map { a.getJSONObject(it) }
         } ?: emptyList()
         auditEvents = results.second.third.optJSONArray("events")?.let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }
+        } ?: emptyList()
+        val knowledge = withContext(Dispatchers.IO) { api.knowledge() }
+        knowledgeRecords = knowledge.optJSONArray("records")?.let { a ->
             (0 until a.length()).map { a.getJSONObject(it) }
         } ?: emptyList()
     }
@@ -162,7 +167,7 @@ private fun AgentsHqApp(api: ApiClient) {
                                 }
                             }
                         )
-                        else -> SecurityScreen(grants, approvals, auditEvents, onRefresh = { refreshAll() }, onLogout = {
+                        3 -> SecurityScreen(grants, approvals, auditEvents, onRefresh = { refreshAll() }, onLogout = {
                             launchRequest {
                                 withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
                                 signedIn = false
@@ -170,11 +175,23 @@ private fun AgentsHqApp(api: ApiClient) {
                                 notice = "Signed out."
                             }
                         })
+                        else -> KnowledgeScreen(
+                            records = knowledgeRecords,
+                            onRefresh = { refreshAll() },
+                            onSearch = { query ->
+                                launchRequest {
+                                    val result = withContext(Dispatchers.IO) { api.knowledge(query) }
+                                    knowledgeRecords = result.optJSONArray("records")?.let { a ->
+                                        (0 until a.length()).map { a.getJSONObject(it) }
+                                    } ?: emptyList()
+                                }
+                            }
+                        )
                     }
                 }
                 NavigationBar(containerColor = Panel) {
-                    val items = listOf("Home", "Agents", "Tasks", "Security")
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Groups, Icons.Default.CheckCircle, Icons.Default.Shield)
+                    val items = listOf("Home", "Agents", "Tasks", "Security", "Knowledge")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Groups, Icons.Default.CheckCircle, Icons.Default.Shield, Icons.Default.MenuBook)
                     items.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selectedTab == index,
@@ -369,6 +386,45 @@ private fun TasksScreen(
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun KnowledgeScreen(
+    records: List<JSONObject>,
+    onRefresh: () -> Unit,
+    onSearch: (String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("Knowledge base", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("${records.size} records shown · owner access", color = Muted)
+            }
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh knowledge", tint = Accent) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), label = { Text("Search knowledge") }, singleLine = true)
+            Spacer(Modifier.width(8.dp))
+            IconButton(onClick = { onSearch(query) }) { Icon(Icons.Default.Search, "Search", tint = Accent) }
+        }
+        Text("Owner view includes confidential records. Agent retrieval remains restricted by role and sensitivity.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+        if (records.isEmpty()) Text("No matching active knowledge records.", color = Muted, modifier = Modifier.padding(top = 16.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(records) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(record.optString("title"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            StatusPill(record.optString("sensitivity"))
+                        }
+                        Text(record.optString("content"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(record.optString("category") + " · " + record.optString("source"), color = Accent, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
     }
 }
 
