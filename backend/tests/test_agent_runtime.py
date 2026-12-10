@@ -467,3 +467,78 @@ def test_commander_workflow_rollup_flags_failed_child_for_owner(client):
     assert body["consolidated_results"]["counts"]["failed"] == 1
     assert body["consolidated_results"]["failed_tasks"][0]["task_id"] == child_id
     assert body["consolidated_results"]["counts"]["open"] == 1
+
+
+
+def test_chief_of_staff_can_inspect_only_its_leased_direct_child_tasks(client):
+    commander_token = provision_agent(client, "CMD-001")
+    chief_token = provision_agent(client, "COS-001", initialize=False)
+    manager_token = provision_agent(client, "MGR-001", initialize=False)
+    root = client.post("/api/v1/tasks", json={
+        "agent_id": "CMD-001", "title": "Root coordination",
+        "input_text": "Coordinate a bounded project review.",
+    }).json()["task_id"]
+    commander_headers = {"Authorization": f"Bearer {commander_token}"}
+    chief_headers = {"Authorization": f"Bearer {chief_token}"}
+    manager_headers = {"Authorization": f"Bearer {manager_token}"}
+    assert client.post("/api/v1/agent-runtime/tasks/claim", headers=commander_headers).json()["task"]["task_id"] == root
+    child = client.post(
+        f"/api/v1/agent-runtime/tasks/{root}/delegate",
+        json={"agent_id": "COS-001", "title": "Coordinate departments",
+              "input_text": "Coordinate the assigned department managers."},
+        headers=commander_headers,
+    )
+    chief_task_id = child.json()["task_id"]
+    assert client.post("/api/v1/agent-runtime/tasks/claim", headers=chief_headers).json()["task"]["task_id"] == chief_task_id
+    delegated = client.post(
+        f"/api/v1/agent-runtime/tasks/{chief_task_id}/delegate",
+        json={"agent_id": "MGR-001", "title": "Review department work",
+              "input_text": "Review and return evidence."},
+        headers=chief_headers,
+    )
+    assert delegated.status_code == 201
+    view = client.get(
+        f"/api/v1/agent-runtime/coordination/{chief_task_id}", headers=chief_headers
+    )
+    assert view.status_code == 200
+    assert view.json()["counts"]["total"] == 1
+    assert view.json()["direct_reports"][0]["agent_id"] == "MGR-001"
+    assert client.get(
+        f"/api/v1/agent-runtime/coordination/{chief_task_id}", headers=manager_headers
+    ).status_code == 403
+    assert client.get(
+        f"/api/v1/agent-runtime/coordination/{root}", headers=chief_headers
+    ).status_code == 404
+
+
+def test_knowledge_manager_reads_only_active_non_confidential_records(client):
+    kmm_token = provision_agent(client, "KMM-001")
+    cos_token = provision_agent(client, "COS-001", initialize=False)
+    public_record = client.post("/api/v1/knowledge", json={
+        "title": "Public operating rule", "content": "Use owner approval.",
+        "category": "governance", "sensitivity": "public",
+    })
+    internal_record = client.post("/api/v1/knowledge", json={
+        "title": "Internal workflow", "content": "Review task evidence.",
+        "category": "operations", "sensitivity": "internal",
+    })
+    confidential_record = client.post("/api/v1/knowledge", json={
+        "title": "Confidential note", "content": "Do not expose this.",
+        "category": "private", "sensitivity": "confidential",
+    })
+    assert all(item.status_code == 201 for item in [public_record, internal_record, confidential_record])
+    archived_id = internal_record.json()["id"]
+    assert client.delete(f"/api/v1/knowledge/{archived_id}").status_code == 200
+
+    headers = {"Authorization": f"Bearer {kmm_token}"}
+    response = client.get("/api/v1/agent-runtime/knowledge", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["access"] == "read_only_non_confidential"
+    assert [item["title"] for item in response.json()["records"]] == ["Public operating rule"]
+    assert client.get(
+        "/api/v1/agent-runtime/knowledge", headers={"Authorization": f"Bearer {cos_token}"}
+    ).status_code == 403
+
+
+def test_knowledge_manager_read_route_rejects_missing_agent_authentication(client):
+    assert client.get("/api/v1/agent-runtime/knowledge").status_code == 401
