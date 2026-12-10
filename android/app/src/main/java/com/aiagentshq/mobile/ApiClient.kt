@@ -1,0 +1,82 @@
+package com.aiagentshq.mobile
+
+import org.json.JSONObject
+import java.net.CookieManager
+import java.net.CookiePolicy
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+
+/**
+ * Small same-origin session client matching the backend's HttpOnly session
+ * cookie + readable CSRF cookie contract. Credentials are never persisted.
+ */
+class ApiClient(context: android.content.Context) {
+    private val preferences = context.getSharedPreferences("aihq_mobile", android.content.Context.MODE_PRIVATE)
+    private val cookieManager = CookieManager(null, CookiePolicy.ACCEPT_ALL)
+
+    var baseUrl: String
+        get() = preferences.getString("api_base_url", "") ?: ""
+        set(value) { preferences.edit().putString("api_base_url", value.trim().trimEnd('/')).apply() }
+
+    private fun endpoint(path: String): URL {
+        val base = baseUrl.trim().trimEnd('/')
+        require(base.startsWith("https://") || (BuildConfig.DEBUG && base.startsWith("http://"))) {
+            "Use your HTTPS API address. HTTP is allowed only in debug builds."
+        }
+        return URL(base + path)
+    }
+
+    private fun csrfToken(): String? {
+        val base = baseUrl.trim().trimEnd('/')
+        val uri = URI(base)
+        return cookieManager.cookieStore.get(uri)
+            .firstOrNull { it.name == "aihq_csrf" }?.value
+    }
+
+    fun request(path: String, method: String = "GET", body: JSONObject? = null): JSONObject {
+        val url = endpoint(path)
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            if (method !in listOf("GET", "HEAD", "OPTIONS")) {
+                csrfToken()?.let { setRequestProperty("X-CSRF-Token", it) }
+            }
+            cookieManager.get(url.toURI(), requestProperties).forEach { (key, values) ->
+                values.forEach { setRequestProperty(key, it) }
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val headers = connection.headerFields.filterKeys { it != null }
+            cookieManager.put(url.toURI(), headers)
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = if (text.isBlank()) JSONObject() else JSONObject(text)
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException(json.optString("detail", "Server error (${connection.responseCode})"))
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun login(email: String, password: String) = request(
+        "/api/v1/auth/login", "POST",
+        JSONObject().put("email", email.trim()).put("password", password)
+    )
+
+    fun owner() = request("/api/v1/auth/me")
+    fun summary() = request("/api/v1/monitoring/summary")
+    fun agents() = request("/api/v1/registry")
+    fun tasks() = request("/api/v1/tasks")
+    fun bootstrapRegistry() = request("/api/v1/registry/bootstrap", "POST", JSONObject())
+    fun logout() = request("/api/v1/auth/logout", "POST", JSONObject())
+}
