@@ -65,8 +65,9 @@ Total: 108 AI Agent roles.
 ### Phase 5 — Collaboration (task transport and hierarchy groundwork implemented)
 - Authenticated agents can claim assigned tasks, submit results and delegate to direct reports in the canonical hierarchy.
 - Parent completion waits for unresolved child work. Owner cancellation cascades through pending/claimed descendants.
-- A text-only opt-in worker exists. It is disabled by default and has no external tools.
-- A full workflow scheduler, event bus, retries/leases, automated Commander planning and always-on workers remain outstanding.
+- Task claims now use five-minute renewable leases, authenticated heartbeats and a three-attempt ceiling. Expired leases are recovered to the queue or marked failed at the retry limit, with audit events.
+- A text-only opt-in worker exists. It is disabled by default and has no external tools; transient worker failures use bounded exponential backoff.
+- A full workflow scheduler, event bus, durable distributed worker coordination, automated Commander planning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
 - Latest previously verified backend CI run: 44 tests passed. Alembic migration checks are configured in CI; a fresh post-migration backend run has not yet been verified.
