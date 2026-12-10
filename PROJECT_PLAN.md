@@ -67,7 +67,8 @@ Total: 108 AI Agent roles.
 - Parent completion waits for unresolved child work. Owner cancellation cascades through pending/claimed descendants.
 - Task claims now use five-minute renewable leases, authenticated heartbeats and a three-attempt ceiling. Expired leases are recovered to the queue or marked failed at the retry limit, with audit events.
 - A text-only opt-in worker exists. It is disabled by default and has no external tools; transient worker failures use bounded exponential backoff.
-- A full workflow scheduler, event bus, durable distributed worker coordination, automated Commander planning and always-on workers remain outstanding.
+- Owner-authenticated `/commander/plan` now creates a deterministic, non-executing plan draft and queues a parent task for a configured Commander. It uses canonical department routing, states that autonomous reasoning is off, and does not perform side effects. The Commander still needs a trusted worker/provider and follow-on implementation to refine plans autonomously.
+- A full workflow scheduler, event bus, durable distributed worker coordination, autonomous Commander reasoning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
 - Latest previously verified backend CI run: 44 tests passed. Alembic migration checks are configured in CI; a fresh post-migration backend run has not yet been verified.
