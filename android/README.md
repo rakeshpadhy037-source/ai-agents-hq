@@ -7,6 +7,8 @@ Native Android application using Kotlin, Jetpack Compose and Material 3.
 - Create and cancel owner-assigned tasks from the mobile task queue.
 - In-memory cookie handling and CSRF header propagation for state-changing requests.
 - Dashboard summary, 108-role registry view, task list and owner sign-out.
+- Owner Knowledge tab to search/review active records and create records with public/internal/confidential sensitivity.
+- Knowledge search is bounded to 100 records per request; owner access may view confidential active records.
 - Backend URL can be entered on the sign-in screen. Hosted backends must use HTTPS.
 - No password or agent credential is persisted by the client.
 
@@ -20,4 +22,4 @@ gradle assembleDebug
 The debug manifest permits HTTP only to support local development. The release manifest blocks cleartext HTTP. For a physical phone, use a publicly reachable HTTPS backend URL; emulator-only `http://10.0.2.2:8000` works in debug builds.
 
 ## Current limitations
-This is the first Android client foundation, not a production APK release. Task creation/cancellation, detailed agent controls, approval management, secure credential storage, offline handling, app icon, release signing and device testing remain future work. Do not put production secrets in the app.
+This is the first Android client foundation, not a production APK release. Detailed agent controls, in-app approval management, secure credential storage, offline handling, app icon, release signing and device testing remain future work. Knowledge archiving is currently available through the backend owner API, not the Android screen. Do not put production secrets in the app.
