@@ -78,7 +78,7 @@ class ApiClient(context: android.content.Context) {
             if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val headers = connection.headerFields.filterKeys { it != null }
             cookieManager.put(url.toURI(), headers)
-            val responseCode = responseCode
+            val responseCode = connection.responseCode
             if (responseCode == 401) {
                 // A rejected session must not remain available for later requests.
                 cookieManager.cookieStore.removeAll()
