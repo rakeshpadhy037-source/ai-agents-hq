@@ -166,6 +166,13 @@ private fun AgentsHqApp(api: ApiClient) {
                                     notice = "$agentId status changed to $status."
                                     refreshAllData()
                                 }
+                            },
+                            onRevoke = { agentId ->
+                                launchRequest {
+                                    val result = withContext(Dispatchers.IO) { api.revokeCredential(agentId) }
+                                    notice = "Revoked ${result.optInt("revoked")} credential(s) for $agentId."
+                                    refreshAllData()
+                                }
                             }
                         )
                         2 -> TasksScreen(
@@ -340,9 +347,11 @@ private fun AgentsScreen(
     agents: List<JSONObject>,
     onRefresh: () -> Unit,
     onProvision: (String) -> Unit,
-    onStatusChange: (String, String) -> Unit
+    onStatusChange: (String, String) -> Unit,
+    onRevoke: (String) -> Unit
 ) {
     var confirmAgentId by remember { mutableStateOf("") }
+    var revokeAgentId by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column { Text("Agent directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text("${agents.size} registered roles", color = Muted) }
@@ -373,6 +382,9 @@ private fun AgentsScreen(
                             } else if (agent.optString("status") == "paused") {
                                 TextButton(onClick = { onStatusChange(agent.optString("agent_id"), "configured") }) { Text("Resume") }
                             }
+                            if (agent.optString("status") in listOf("configured", "testing", "paused")) {
+                                TextButton(onClick = { revokeAgentId = agent.optString("agent_id") }) { Text("Revoke key") }
+                            }
                         }
                     }
                 }
@@ -391,6 +403,20 @@ private fun AgentsScreen(
                 }) { Text("Provision credential") }
             },
             dismissButton = { TextButton(onClick = { confirmAgentId = "" }) { Text("Cancel") } }
+        )
+    }
+    if (revokeAgentId.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { revokeAgentId = "" },
+            title = { Text("Revoke all agent credentials?") },
+            text = { Text("This immediately invalidates every current credential for $revokeAgentId. The role status will not change.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRevoke(revokeAgentId)
+                    revokeAgentId = ""
+                }) { Text("Revoke credentials") }
+            },
+            dismissButton = { TextButton(onClick = { revokeAgentId = "" }) { Text("Cancel") } }
         )
     }
 }
