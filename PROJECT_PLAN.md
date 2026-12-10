@@ -56,7 +56,9 @@ Total: 108 AI Agent roles.
 ### Phase 2 — Chief of Staff and Knowledge Manager (role/data groundwork implemented)
 - Canonical catalogue contains exactly 108 roles, including the Chief of Staff and Knowledge & Memory Manager.
 - Owner-controlled registry bootstrap and governed knowledge records exist.
-- Autonomous executive reasoning, semantic retrieval, embeddings and automated memory extraction are not implemented yet.
+- Chief of Staff (`COS-001`) can inspect its own actively leased coordination task and direct child task results through an agent-authenticated, read-only coordination endpoint; access is restricted to the Chief of Staff principal and audited.
+- Knowledge & Memory Manager (`KMM-001`) has an agent-authenticated, read-only knowledge retrieval endpoint limited to active public/internal records (maximum 100 per request); confidential and archived records remain excluded, and reads are audited.
+- These are governed API capabilities, not autonomous executive reasoning or semantic memory. Automated planning, semantic retrieval, embeddings and automated memory extraction are not implemented yet.
 
 ### Phases 3–4 — Department Managers and Specialists (catalogue only)
 - All 15 department manager and 90 specialist role definitions exist in the canonical catalogue.
@@ -68,6 +70,7 @@ Total: 108 AI Agent roles.
 - Task claims now use five-minute renewable leases, authenticated heartbeats and a three-attempt ceiling. Expired leases are recovered to the queue or marked failed at the retry limit, with audit events.
 - A text-only opt-in worker exists. It is disabled by default and has no external tools; transient worker failures use bounded exponential backoff.
 - Owner-authenticated `/commander/plan` creates a deterministic, non-executing plan draft and queues a parent task for a configured Commander. `GET /commander/plans/{task_id}` lets the owner track its status, retry count, draft and eventual worker result. `GET /commander/plans/{task_id}/workflow` returns the owner-scoped nested delegation tree and a deterministic roll-up of recorded completed outputs, failed tasks and open tasks; it does not invent an AI synthesis. These endpoints use canonical department routing, state that autonomous reasoning is off, and do not perform side effects. The Commander still needs a trusted worker/provider and follow-on implementation to refine plans autonomously.
+- Chief of Staff coordination inspection now exposes direct child task status/results only while COS holds an active lease; existing delegation continues to enforce canonical direct-report relationships.
 - A full workflow scheduler, event bus, durable distributed worker coordination, autonomous Commander reasoning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
