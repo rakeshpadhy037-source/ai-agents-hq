@@ -50,15 +50,15 @@ Each agent record must contain:
 7. Changes must be documented and versioned.
 
 ## Implementation Status
-Registry structure defined.
-Database integration pending.
-Agent activation pending.
+Registry structure and database integration implemented.
+Owner-controlled provisioning, revocation and lifecycle controls implemented.
+Fully active lifecycle state remains locked; the catalogue is not a live 108-agent workforce.
 
 
 ## Canonical catalogue implementation
 The backend catalogue now materializes all 108 role IDs and validates the exact composition. Fifteen departments each have one manager and six specialist roles. Department names and role definitions are maintained in `backend/app/agent_catalog.py`.
-The database registry stores lifecycle status and version metadata. All entries begin as `planned`; activation is intentionally blocked until trusted runtime identity, tool registration, and execution controls are integrated.
+The database registry stores lifecycle status and version metadata. All entries begin as `planned`. Trusted credential identity and bounded task execution are implemented; general tool registration, broad autonomous execution and the fully active lifecycle state remain disabled.
 
 
 ## Trusted identity implementation status
-Owner-only credential provisioning and revocation are implemented. Credentials are displayed once, stored only as SHA-256 digests, expire within 1–90 days, and resolve identity from the registry rather than caller-supplied actor IDs. Roles remain configured/planned until runtime activation is separately approved and integrated.
+Owner-only credential provisioning and revocation are implemented. Credentials are displayed once, stored only as SHA-256 digests, expire within 1–90 days, and resolve identity from the registry rather than caller-supplied actor IDs. Provisioning changes a role to `configured`; pause/resume and revocation are owner-controlled. The `active` status is intentionally unavailable until broader runtime validation.
