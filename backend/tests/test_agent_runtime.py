@@ -245,14 +245,14 @@ def test_task_lease_attempt_limit_marks_task_failed(client, monkeypatch):
         "agent_id": "COS-001", "title": "Exhaust retries", "input_text": "Run safely."
     })
     task_id = created.json()["task_id"]
-    for attempt in range(3):
+    for attempt in range(4):
         class FutureDateTime:
             @staticmethod
             def utcnow():
                 return RealDateTime.utcnow() + timedelta(minutes=6 * (attempt + 1))
         monkeypatch.setattr(runtime, "datetime", FutureDateTime)
         claim = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
-        if attempt < 2:
+        if attempt < 3:
             assert claim.json()["task"]["task_id"] == task_id
         else:
             assert claim.json()["task"] is None
