@@ -51,6 +51,7 @@ private fun AgentsHqApp(api: ApiClient) {
     var baseUrl by remember { mutableStateOf(api.baseUrl) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var bootstrapSecret by remember { mutableStateOf("") }
     var bootstrapMode by remember { mutableStateOf(false) }
     var signedIn by remember { mutableStateOf(false) }
@@ -116,8 +117,9 @@ private fun AgentsHqApp(api: ApiClient) {
                 baseUrl = baseUrl, onBaseUrl = { baseUrl = it; api.baseUrl = it },
                 email = email, onEmail = { email = it },
                 password = password, onPassword = { password = it },
+                confirmPassword = confirmPassword, onConfirmPassword = { confirmPassword = it },
                 bootstrapSecret = bootstrapSecret, onBootstrapSecret = { bootstrapSecret = it },
-                bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; if (!it) bootstrapSecret = ""; error = "" },
+                bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; if (!it) { bootstrapSecret = ""; confirmPassword = "" }; error = "" },
                 busy = busy, error = error,
                 onLogin = {
                     launchRequest {
@@ -135,6 +137,7 @@ private fun AgentsHqApp(api: ApiClient) {
                             api.owner()
                         }.also { ownerEmail = it.optString("email", email) }
                         password = ""
+                        confirmPassword = ""
                         bootstrapSecret = ""
                         bootstrapMode = false
                         signedIn = true
@@ -295,6 +298,7 @@ private fun LoginScreen(
     baseUrl: String, onBaseUrl: (String) -> Unit,
     email: String, onEmail: (String) -> Unit,
     password: String, onPassword: (String) -> Unit,
+    confirmPassword: String, onConfirmPassword: (String) -> Unit,
     bootstrapSecret: String, onBootstrapSecret: (String) -> Unit,
     bootstrapMode: Boolean, onBootstrapMode: (Boolean) -> Unit,
     busy: Boolean, error: String, onLogin: () -> Unit, onBootstrap: () -> Unit
@@ -316,14 +320,19 @@ private fun LoginScreen(
         OutlinedTextField(password, onPassword, Modifier.fillMaxWidth(), label = { Text(if (bootstrapMode) "Create owner password (12+ characters)" else "Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
         if (bootstrapMode) {
             Spacer(Modifier.height(12.dp))
+            OutlinedTextField(confirmPassword, onConfirmPassword, Modifier.fillMaxWidth(), label = { Text("Confirm owner password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(bootstrapSecret, onBootstrapSecret, Modifier.fillMaxWidth(), label = { Text("One-time server bootstrap secret") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+            if (confirmPassword.isNotBlank() && confirmPassword != password) {
+                Text("Passwords do not match.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
         if (error.isNotBlank()) { Spacer(Modifier.height(10.dp)); MessageBanner(error, true) }
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = if (bootstrapMode) onBootstrap else onLogin,
             enabled = !busy && baseUrl.isNotBlank() && email.isNotBlank() && password.isNotBlank() &&
-                (!bootstrapMode || (password.length >= 12 && bootstrapSecret.isNotBlank())),
+                (!bootstrapMode || (password.length >= 12 && password == confirmPassword && bootstrapSecret.isNotBlank())),
             modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             Text(if (busy) "Connecting..." else if (bootstrapMode) "Create owner account" else "Secure sign in", fontWeight = FontWeight.Bold)
