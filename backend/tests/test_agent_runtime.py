@@ -335,3 +335,15 @@ def test_commander_plan_detail_hides_unknown_or_non_commander_tasks(client):
     })
     assert client.get(f"/api/v1/commander/plans/{ordinary.json()['task_id']}").status_code == 404
     assert client.get("/api/v1/commander/plans/not-a-real-id").status_code == 404
+
+
+
+def test_commander_routing_uses_word_boundaries_and_rejects_blank_goal(client):
+    provision_agent(client, "CMD-001")
+    response = client.post("/api/v1/commander/plan", json={
+        "goal": "I am happy with the current process and need a review."
+    })
+    assert response.status_code == 201
+    assert response.json()["plan"]["suggested_department"] is None
+    blank = client.post("/api/v1/commander/plan", json={"goal": "          "})
+    assert blank.status_code == 422
