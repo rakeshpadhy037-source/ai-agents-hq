@@ -17,12 +17,26 @@ class ApiClient(context: android.content.Context) {
 
     var baseUrl: String
         get() = preferences.getString("api_base_url", "") ?: ""
-        set(value) { preferences.edit().putString("api_base_url", value.trim().trimEnd('/')).apply() }
+        set(value) {
+            val normalized = value.trim().trimEnd('/')
+            if (normalized != baseUrl) cookieManager.cookieStore.removeAll()
+            preferences.edit().putString("api_base_url", normalized).apply()
+        }
+
+    /** Clear in-memory session cookies after an explicit sign-out. */
+    fun clearSession() {
+        cookieManager.cookieStore.removeAll()
+    }
 
     private fun endpoint(path: String): URL {
         val base = baseUrl.trim().trimEnd('/')
-        require(base.startsWith("https://") || (BuildConfig.DEBUG && base.startsWith("http://"))) {
+        val parsed = URI(base)
+        require(parsed.scheme == "https" || (BuildConfig.DEBUG && parsed.scheme == "http")) {
             "Use your HTTPS API address. HTTP is allowed only in debug builds."
+        }
+        require(!parsed.host.isNullOrBlank() && parsed.userInfo == null &&
+            parsed.query == null && parsed.fragment == null) {
+            "Enter a valid server URL without credentials, query parameters or fragments."
         }
         return URL(base + path)
     }
