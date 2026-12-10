@@ -31,7 +31,7 @@ internal fun validateApiRequestPath(path: String) {
  */
 internal fun encodeApiPathSegment(value: String): String {
     require(value.isNotBlank() && value != "." && value != ".." &&
-        '/' !in value && '\\\\' !in value) {
+        '/' !in value && value.none { it.code == 92 }) {
         "Invalid API path identifier."
     }
     return java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
