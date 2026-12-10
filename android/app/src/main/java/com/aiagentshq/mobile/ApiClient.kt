@@ -89,6 +89,9 @@ class ApiClient(context: android.content.Context) {
 
     fun owner() = request("/api/v1/auth/me")
     fun summary() = request("/api/v1/monitoring/summary")
+    fun permissionGrants() = request("/api/v1/permissions/grants")
+    fun ownerApprovals() = request("/api/v1/permissions/approvals")
+    fun auditEvents() = request("/api/v1/audit-events")
     fun agents() = request("/api/v1/registry")
     fun tasks() = request("/api/v1/tasks")
     fun createTask(agentId: String, title: String, inputText: String) = request(
