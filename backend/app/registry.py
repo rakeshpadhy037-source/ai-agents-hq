@@ -2,9 +2,9 @@
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -123,12 +123,26 @@ def create_knowledge_record(
 @router.get("/knowledge")
 def list_knowledge_records(
     owner: Owner = Depends(_owner), db: Session = Depends(get_db),
-    category: str | None = None,
+    category: str | None = Query(default=None, min_length=1, max_length=80),
+    q: str | None = Query(default=None, min_length=2, max_length=200),
+    limit: int = Query(default=50, ge=1, le=100),
 ) -> dict[str, object]:
-    query = select(KnowledgeRecord).where(KnowledgeRecord.archived_at.is_(None)).order_by(KnowledgeRecord.created_at.desc())
+    """Owner-only knowledge search; owners may see confidential records."""
+    query = select(KnowledgeRecord).where(
+        KnowledgeRecord.archived_at.is_(None)
+    ).order_by(KnowledgeRecord.created_at.desc(), KnowledgeRecord.id.desc())
     if category:
         query = query.where(KnowledgeRecord.category == category)
-    rows = db.scalars(query).all()
+    if q:
+        term = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{term}%"
+        query = query.where(or_(
+            KnowledgeRecord.title.ilike(pattern, escape="\\"),
+            KnowledgeRecord.content.ilike(pattern, escape="\\"),
+            KnowledgeRecord.category.ilike(pattern, escape="\\"),
+            KnowledgeRecord.source.ilike(pattern, escape="\\"),
+        ))
+    rows = db.scalars(query.limit(limit)).all()
     return {"total": len(rows), "records": [
         {"id": row.id, "title": row.title, "content": row.content, "category": row.category,
          "source": row.source, "sensitivity": row.sensitivity, "created_at": row.created_at.isoformat()}
