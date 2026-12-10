@@ -169,8 +169,7 @@ private fun LoginScreen(
     ) {
         Text("AI AGENTS HQ", color = Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(8.dp))
-        Text("Your workforce.
-Your command.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text("Your workforce.\nYour command.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text("Secure owner access to your 108-role AI workforce.", color = Muted)
         Spacer(Modifier.height(28.dp))
