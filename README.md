@@ -19,7 +19,7 @@ Independent, owner-governed AI workforce platform built around the canonical 108
 - GitHub Actions backend test suite: latest verified run passed 44 tests.
 
 ## Android app
-A native Kotlin + Jetpack Compose client now lives in `android/`. It includes owner sign-in using the backend's cookie/CSRF session contract, a command dashboard, the 108-role registry view, task list and sign-out. See [Android build and setup](android/README.md). The first Android build is still awaiting CI verification; this is not yet a release APK.
+A native Kotlin + Jetpack Compose client now lives in `android/`. It includes owner sign-in using the backend's cookie/CSRF session contract, a command dashboard, the 108-role registry view, task creation/cancellation, task list and sign-out. See [Android build and setup](android/README.md). The Android CI workflow builds and uploads a debug APK artifact when successful; the first build is still awaiting verification, so this is not yet a release APK.
 
 ## Quick start (local development)
 1. Use Python 3.12 or newer.
