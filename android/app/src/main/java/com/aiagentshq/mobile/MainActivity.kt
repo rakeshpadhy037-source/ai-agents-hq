@@ -122,7 +122,13 @@ private fun AgentsHqApp(api: ApiClient) {
                 confirmPassword = confirmPassword, onConfirmPassword = { confirmPassword = it },
                 bootstrapSecret = bootstrapSecret, onBootstrapSecret = { bootstrapSecret = it },
                 bootstrapMode = bootstrapMode, onBootstrapMode = { bootstrapMode = it; if (!it) { bootstrapSecret = ""; confirmPassword = "" }; error = "" },
-                busy = busy, error = error,
+                busy = busy, error = error, notice = notice,
+                onTestConnection = {
+                    launchRequest {
+                        val health = withContext(Dispatchers.IO) { api.health() }
+                        notice = "Connected: ${health.optString("service", "API server")} is reachable."
+                    }
+                },
                 onLogin = {
                     launchRequest {
                         withContext(Dispatchers.IO) { api.login(email, password); api.owner() }
@@ -303,7 +309,8 @@ private fun LoginScreen(
     confirmPassword: String, onConfirmPassword: (String) -> Unit,
     bootstrapSecret: String, onBootstrapSecret: (String) -> Unit,
     bootstrapMode: Boolean, onBootstrapMode: (Boolean) -> Unit,
-    busy: Boolean, error: String, onLogin: () -> Unit, onBootstrap: () -> Unit
+    busy: Boolean, error: String, notice: String,
+    onTestConnection: () -> Unit, onLogin: () -> Unit, onBootstrap: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize()
@@ -333,6 +340,7 @@ private fun LoginScreen(
             }
         }
         if (error.isNotBlank()) { Spacer(Modifier.height(10.dp)); MessageBanner(error, true) }
+        if (notice.isNotBlank()) { Spacer(Modifier.height(8.dp)); MessageBanner(notice, false) }
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = if (bootstrapMode) onBootstrap else onLogin,
@@ -341,6 +349,9 @@ private fun LoginScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             Text(if (busy) "Connecting..." else if (bootstrapMode) "Create owner account" else "Secure sign in", fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(onClick = onTestConnection, enabled = !busy && baseUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(if (busy) "Checking server..." else "Test server connection")
         }
         TextButton(onClick = { onBootstrapMode(!bootstrapMode) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text(if (bootstrapMode) "Already initialized? Sign in" else "First-time setup? Create owner account", color = Accent)
