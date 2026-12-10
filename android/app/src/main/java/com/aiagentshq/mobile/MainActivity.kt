@@ -150,7 +150,7 @@ private fun AgentsHqApp(api: ApiClient) {
                         )
                         else -> SecurityScreen(onLogout = {
                             launchRequest {
-                                withContext(Dispatchers.IO) { api.logout() }
+                                withContext(Dispatchers.IO) { api.logout(); api.clearSession() }
                                 signedIn = false
                                 ownerEmail = ""
                                 notice = "Signed out."
