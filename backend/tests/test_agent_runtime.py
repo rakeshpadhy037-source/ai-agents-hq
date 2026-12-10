@@ -279,7 +279,7 @@ def test_owner_can_queue_a_bounded_commander_plan(client):
     assert body["execution_started"] is False
     assert body["plan"]["planning_mode"] == "deterministic_draft"
     assert body["plan"]["autonomous_reasoning"] is False
-    assert body["plan"]["suggested_department"] == "Engineering"
+    assert body["plan"]["suggested_department"] == "Security & Risk"
     assert body["plan"]["steps"][1]["owner"] == "COS-001"
     tasks = client.get("/api/v1/tasks").json()["tasks"]
     queued = next(task for task in tasks if task["task_id"] == body["task_id"])
