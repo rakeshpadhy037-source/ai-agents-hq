@@ -568,6 +568,7 @@ private fun TasksScreen(
     val selectedAgent = assignableAgents.firstOrNull { it.optString("agent_id") == agentId }
     var inputText by remember { mutableStateOf("") }
     var expandedTaskId by remember { mutableStateOf("") }
+    var taskPendingCancellation by remember { mutableStateOf<JSONObject?>(null) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -629,7 +630,10 @@ private fun TasksScreen(
                             }
                         }
                         if (task.optString("status") in listOf("pending", "claimed")) {
-                            OutlinedButton(onClick = { onCancelTask(taskId) }) {
+                            OutlinedButton(
+                                onClick = { taskPendingCancellation = task },
+                                enabled = !busy
+                            ) {
                                 Icon(Icons.Default.Cancel, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("Cancel task")
@@ -702,6 +706,33 @@ private fun TasksScreen(
                 ) { Text(if (busy) "Creating…" else "Create task") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+        )
+    }
+
+    taskPendingCancellation?.let { task ->
+        val taskId = task.optString("task_id")
+        AlertDialog(
+            onDismissRequest = { if (!busy) taskPendingCancellation = null },
+            title = { Text("Cancel this task?") },
+            text = {
+                Text(
+                    "Stop “${task.optString("title")}” assigned to ${task.optString("agent_id")}? Any delegated child tasks will also be cancelled."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        onCancelTask(taskId)
+                        taskPendingCancellation = null
+                    }
+                ) { Text(if (busy) "Cancelling…" else "Confirm cancel") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { taskPendingCancellation = null }) {
+                    Text("Keep task")
+                }
+            }
         )
     }
 }
