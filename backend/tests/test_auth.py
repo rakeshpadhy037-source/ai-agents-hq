@@ -183,3 +183,37 @@ def test_security_response_headers_are_applied(client):
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     api_response = client.get("/api/v1/status")
     assert api_response.headers["cache-control"] == "no-store"
+
+def test_auth_cookies_have_expected_http_only_and_same_site_attributes(client):
+    response = client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    assert response.status_code == 201
+    set_cookie_headers = response.headers.get_list("set-cookie")
+    session_cookie = next(value for value in set_cookie_headers if value.startswith("aihq_session="))
+    csrf_cookie = next(value for value in set_cookie_headers if value.startswith("aihq_csrf="))
+    assert "httponly" in session_cookie.lower()
+    assert "samesite=lax" in session_cookie.lower()
+    assert "httponly" not in csrf_cookie.lower()
+    assert "samesite=lax" in csrf_cookie.lower()
+
+
+def test_auth_responses_are_not_cacheable(client):
+    payload = {"email": "owner@example.com", "password": "a-very-long-test-password"}
+    bootstrap = client.post(
+        "/api/v1/auth/bootstrap",
+        json=payload,
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    assert bootstrap.headers["cache-control"] == "no-store"
+
+    login = client.post("/api/v1/auth/login", json=payload)
+    assert login.status_code == 200
+    assert login.headers["cache-control"] == "no-store"
+
+    owner = client.get("/api/v1/auth/me")
+    assert owner.status_code == 200
+    assert owner.headers["cache-control"] == "no-store"
+
