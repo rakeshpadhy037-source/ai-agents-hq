@@ -66,5 +66,8 @@ Build a working coordination module with:
 - Commander reporting
 
 ## 9. Current Status
-Specification created.
-Functional implementation: Pending.
+Specification and partial API implementation.
+- The Chief of Staff can claim assigned work and delegate only to its canonical direct reports.
+- A read-only coordination endpoint exposes direct child task states/results only while the Chief of Staff holds an active task lease.
+- Access is agent-authenticated and audited.
+- Automated scheduling, autonomous conflict resolution, proactive coordination and always-on operation remain unimplemented.
