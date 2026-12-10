@@ -185,6 +185,15 @@ private fun AgentsHqApp(api: ApiClient) {
                                         (0 until a.length()).map { a.getJSONObject(it) }
                                     } ?: emptyList()
                                 }
+                            },
+                            onCreate = { title, content, category, sensitivity ->
+                                launchRequest {
+                                    withContext(Dispatchers.IO) {
+                                        api.createKnowledge(title, content, category, sensitivity)
+                                    }
+                                    notice = "Knowledge record saved."
+                                    refreshAllData()
+                                }
                             }
                         )
                     }
@@ -393,16 +402,26 @@ private fun TasksScreen(
 private fun KnowledgeScreen(
     records: List<JSONObject>,
     onRefresh: () -> Unit,
-    onSearch: (String) -> Unit
+    onSearch: (String) -> Unit,
+    onCreate: (String, String, String, String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var showCreate by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var content by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("general") }
+    var sensitivity by remember { mutableStateOf("internal") }
+    var sensitivityExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("Knowledge base", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("${records.size} records shown · owner access", color = Muted)
             }
-            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh knowledge", tint = Accent) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh knowledge", tint = Accent) }
+                IconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Add knowledge", tint = Accent) }
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), label = { Text("Search knowledge") }, singleLine = true)
@@ -425,6 +444,46 @@ private fun KnowledgeScreen(
                 }
             }
         }
+    }
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("Add knowledge record") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
+                    OutlinedTextField(content, { content = it }, label = { Text("Knowledge / notes") }, minLines = 3, maxLines = 5)
+                    OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
+                    Box {
+                        OutlinedButton(onClick = { sensitivityExpanded = true }) {
+                            Text("Sensitivity: $sensitivity")
+                        }
+                        DropdownMenu(expanded = sensitivityExpanded, onDismissRequest = { sensitivityExpanded = false }) {
+                            listOf("public", "internal", "confidential").forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.replaceFirstChar { it.uppercase() }) },
+                                    onClick = { sensitivity = option; sensitivityExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = title.isNotBlank() && content.isNotBlank() && category.isNotBlank(),
+                    onClick = {
+                        onCreate(title, content, category, sensitivity)
+                        showCreate = false
+                        title = ""
+                        content = ""
+                        category = "general"
+                        sensitivity = "internal"
+                    }
+                ) { Text("Save record") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
+        )
     }
 }
 
