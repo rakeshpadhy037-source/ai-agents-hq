@@ -595,7 +595,7 @@ def test_knowledge_manager_search_treats_sql_wildcards_as_literal_text(client):
         })
         assert created.status_code == 201
     response = client.get(
-        "/api/v1/agent-runtime/knowledge?q=%25",
+        "/api/v1/agent-runtime/knowledge?q=100%25",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
