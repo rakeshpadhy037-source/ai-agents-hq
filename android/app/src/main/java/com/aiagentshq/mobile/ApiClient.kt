@@ -77,6 +77,12 @@ class ApiClient(context: android.content.Context) {
     fun summary() = request("/api/v1/monitoring/summary")
     fun agents() = request("/api/v1/registry")
     fun tasks() = request("/api/v1/tasks")
+    fun createTask(agentId: String, title: String, inputText: String) = request(
+        "/api/v1/tasks", "POST",
+        JSONObject().put("agent_id", agentId.trim())
+            .put("title", title.trim()).put("input_text", inputText.trim())
+    )
+    fun cancelTask(taskId: String) = request("/api/v1/tasks/${taskId}/cancel", "POST", JSONObject())
     fun bootstrapRegistry() = request("/api/v1/registry/bootstrap", "POST", JSONObject())
     fun logout() = request("/api/v1/auth/logout", "POST", JSONObject())
 }
