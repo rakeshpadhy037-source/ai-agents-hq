@@ -1,0 +1,26 @@
+package com.aiagentshq.mobile
+
+import java.net.URI
+import java.util.Locale
+
+/**
+ * Validates relative API paths before they are combined with the configured
+ * same-origin backend URL. Query strings are allowed for bounded API filters.
+ */
+internal fun validateApiRequestPath(path: String) {
+    val apiPath = try {
+        URI(path)
+    } catch (_: Exception) {
+        throw IllegalArgumentException("Invalid API request path.")
+    }
+    val rawPath = apiPath.rawPath.orEmpty()
+    val lowerPath = rawPath.lowercase(Locale.ROOT)
+    require(!apiPath.isAbsolute && apiPath.rawAuthority == null &&
+        rawPath.startsWith("/") && !rawPath.startsWith("//") &&
+        rawPath.split('/').none { it == ".." } &&
+        !lowerPath.contains("%2e") && !lowerPath.contains("%2f") &&
+        !lowerPath.contains("%5c") && '\\\\' !in rawPath &&
+        apiPath.rawFragment == null) {
+        "Invalid API request path."
+    }
+}
