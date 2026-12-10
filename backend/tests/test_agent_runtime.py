@@ -542,3 +542,40 @@ def test_knowledge_manager_reads_only_active_non_confidential_records(client):
 
 def test_knowledge_manager_read_route_rejects_missing_agent_authentication(client):
     assert client.get("/api/v1/agent-runtime/knowledge").status_code == 401
+
+
+
+def test_knowledge_manager_lexical_search_is_bounded_and_filters_nonconfidential_records(client):
+    token = provision_agent(client, "KMM-001")
+    headers = {"Authorization": f"Bearer {token}"}
+    for title, content, sensitivity in [
+        ("Mobile security checklist", "Require owner approval for sensitive actions.", "public"),
+        ("Mobile release notes", "The app uses signed release builds.", "internal"),
+        ("Mobile confidential plan", "Private security incident detail.", "confidential"),
+    ]:
+        response = client.post("/api/v1/knowledge", json={
+            "title": title, "content": content, "category": "engineering",
+            "sensitivity": sensitivity,
+        })
+        assert response.status_code == 201
+
+    searched = client.get(
+        "/api/v1/agent-runtime/knowledge?q=mobile&category=engineering&limit=1",
+        headers=headers,
+    )
+    assert searched.status_code == 200
+    assert searched.json()["search_mode"] == "lexical"
+    assert searched.json()["total"] == 1
+    assert "confidential" not in searched.json()["records"][0]["title"].lower()
+
+    no_match = client.get(
+        "/api/v1/agent-runtime/knowledge?q=nonexistentphrase",
+        headers=headers,
+    )
+    assert no_match.status_code == 200
+    assert no_match.json()["total"] == 0
+
+    too_many = client.get("/api/v1/agent-runtime/knowledge?limit=101", headers=headers)
+    assert too_many.status_code == 422
+    too_short = client.get("/api/v1/agent-runtime/knowledge?q=x", headers=headers)
+    assert too_short.status_code == 422
