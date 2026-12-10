@@ -229,6 +229,11 @@ def test_agent_task_lease_heartbeat_and_expiry_recovery(client, monkeypatch):
             return RealDateTime.utcnow() + timedelta(minutes=6)
 
     monkeypatch.setattr(runtime, "datetime", FutureDateTime)
+    stale_completion = client.post(
+        f"/api/v1/agent-runtime/tasks/{task_id}/complete",
+        json={"result_text": "Late result must be rejected."}, headers=headers,
+    )
+    assert stale_completion.status_code == 409
     recovered = client.post("/api/v1/agent-runtime/tasks/claim", headers=headers)
     assert recovered.status_code == 200
     assert recovered.json()["task"]["task_id"] == task_id
