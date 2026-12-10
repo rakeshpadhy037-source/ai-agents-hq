@@ -418,3 +418,34 @@ def create_commander_plan(
     db.commit()
     return {"task_id": task.id, "status": "queued_for_commander",
             "plan": plan, "execution_started": False}
+
+
+@router.get("/commander/plans/{task_id}")
+def get_commander_plan(
+    task_id: str,
+    current: tuple[Owner, OwnerSession] = Depends(_current_session),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Return the lifecycle and result of an owner's Commander planning task."""
+    owner, _ = current
+    task = db.get(AgentTask, task_id)
+    if task is None or task.assigned_agent_id != "CMD-001" or task.created_by_owner_id != owner.id:
+        raise HTTPException(status_code=404, detail="Commander plan not found")
+    prefix = "Owner-approved planning request. Review this deterministic draft and return a refined plan; do not execute external side effects.\n"
+    draft = None
+    if task.input_text.startswith(prefix):
+        try:
+            draft = __import__("json").loads(task.input_text[len(prefix):])
+        except (ValueError, TypeError):
+            draft = None
+    return {
+        "task_id": task.id,
+        "status": task.status,
+        "plan": draft,
+        "result_text": task.result_text,
+        "failure_reason": task.failure_reason,
+        "attempt_count": task.attempt_count,
+        "max_attempts": task.max_attempts,
+        "created_at": task.created_at.isoformat(),
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+    }
