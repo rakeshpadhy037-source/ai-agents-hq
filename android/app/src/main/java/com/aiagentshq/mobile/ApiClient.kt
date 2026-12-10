@@ -49,14 +49,14 @@ class ApiClient(context: android.content.Context) {
             .firstOrNull { it.name == "aihq_csrf" }?.value
     }
 
-    fun request(path: String, method: String = "GET", body: JSONObject? = null, headers: Map<String, String> = emptyMap()): JSONObject {
+    fun request(path: String, method: String = "GET", body: JSONObject? = null, extraHeaders: Map<String, String> = emptyMap()): JSONObject {
         val url = endpoint(path)
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
-            headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            extraHeaders.forEach { (name, value) -> setRequestProperty(name, value) }
             if (body != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
