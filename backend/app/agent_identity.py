@@ -19,6 +19,10 @@ class AgentPrincipal:
     agent_id: str
     agent_type: str
     department: str
+    name: str
+    role: str
+    responsibilities: str
+    reports_to: str
 
 
 def _digest(raw_token: str) -> str:
@@ -71,6 +75,10 @@ def authenticate_agent_credential(db: Session, raw_token: str) -> AgentPrincipal
         agent_id=role.agent_id,
         agent_type=role.agent_type,
         department=role.department,
+        name=role.name,
+        role=role.role,
+        responsibilities=role.responsibilities,
+        reports_to=role.reports_to,
     )
 
 
