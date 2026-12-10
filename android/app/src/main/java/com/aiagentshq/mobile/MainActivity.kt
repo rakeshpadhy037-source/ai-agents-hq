@@ -208,6 +208,8 @@ private fun AgentsHqApp(api: ApiClient) {
                         )
                         2 -> TasksScreen(
                             tasks = tasks,
+                            agents = agents,
+                            busy = busy,
                             onRefresh = { refreshAll() },
                             onCreateTask = { agentId, title, inputText ->
                                 launchRequest {
@@ -550,13 +552,20 @@ private fun AgentsScreen(
 @Composable
 private fun TasksScreen(
     tasks: List<JSONObject>,
+    agents: List<JSONObject>,
+    busy: Boolean,
     onRefresh: () -> Unit,
     onCreateTask: (String, String, String) -> Unit,
     onCancelTask: (String) -> Unit
 ) {
     var showCreate by remember { mutableStateOf(false) }
     var agentId by remember { mutableStateOf("") }
+    var agentExpanded by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
+    val assignableAgents = agents.filter {
+        it.optString("status") in setOf("configured", "testing", "active")
+    }
+    val selectedAgent = assignableAgents.firstOrNull { it.optString("agent_id") == agentId }
     var inputText by remember { mutableStateOf("") }
     var expandedTaskId by remember { mutableStateOf("") }
 
@@ -568,10 +577,19 @@ private fun TasksScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, "Refresh", tint = Accent) }
-                IconButton(onClick = { showCreate = true }) { Icon(Icons.Default.Add, "Create task", tint = Accent) }
+                IconButton(
+                    onClick = { showCreate = true },
+                    enabled = !busy && assignableAgents.isNotEmpty()
+                ) { Icon(Icons.Default.Add, "Create task", tint = if (!busy && assignableAgents.isNotEmpty()) Accent else Muted) }
             }
         }
-        if (tasks.isEmpty()) Text("No tasks yet. Create a task for a configured agent.", color = Muted, modifier = Modifier.padding(top = 20.dp))
+        if (assignableAgents.isEmpty()) {
+            Text(
+                "No assignable agents. Provision a credential and keep an agent in configured, testing or active status first.",
+                color = Muted, modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+        if (tasks.isEmpty()) Text("No tasks yet. Create a task for an eligible agent.", color = Muted, modifier = Modifier.padding(top = 20.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             items(tasks) { task ->
                 val taskId = task.optString("task_id")
@@ -629,15 +647,51 @@ private fun TasksScreen(
             title = { Text("Assign a task") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Assign only to a configured agent role.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(agentId, { agentId = it }, label = { Text("Agent ID (e.g. A001)") }, singleLine = true)
+                    Text("Choose an agent with an enabled status. Paused and planned roles cannot receive tasks.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Box {
+                        OutlinedButton(
+                            onClick = { agentExpanded = true },
+                            enabled = !busy && assignableAgents.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                selectedAgent?.let {
+                                    "${it.optString("name")} · ${it.optString("agent_id")} (${it.optString("status")})"
+                                } ?: "Select an eligible agent"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = agentExpanded,
+                            onDismissRequest = { agentExpanded = false }
+                        ) {
+                            assignableAgents.forEach { agent ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(agent.optString("name"))
+                                            Text(
+                                                "${agent.optString("agent_id")} · ${agent.optString("status")}",
+                                                color = Muted,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        agentId = agent.optString("agent_id")
+                                        agentExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(title, { title = it }, label = { Text("Task title") }, singleLine = true)
                     OutlinedTextField(inputText, { inputText = it }, label = { Text("Task instructions") }, minLines = 3, maxLines = 5)
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = agentId.isNotBlank() && title.isNotBlank() && inputText.isNotBlank(),
+                    enabled = !busy && selectedAgent != null &&
+                        title.isNotBlank() && inputText.isNotBlank(),
                     onClick = {
                         onCreateTask(agentId, title, inputText)
                         showCreate = false
@@ -645,7 +699,7 @@ private fun TasksScreen(
                         title = ""
                         inputText = ""
                     }
-                ) { Text("Create task") }
+                ) { Text(if (busy) "Creating…" else "Create task") }
             },
             dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }
         )
