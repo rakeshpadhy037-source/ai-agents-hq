@@ -10,8 +10,9 @@ The FastAPI foundation now includes one-time owner bootstrap, Argon2 password ha
 4. Copy `.env.example` to `.env`.
 5. Set a long, random `BOOTSTRAP_SECRET` in the local environment file. Never commit it.
 6. Start the API: `uvicorn app.main:app --reload`.
-7. Use the one-time bootstrap endpoint described below, then log in normally.
-8. Run tests with `pytest`.
+7. Apply the versioned schema: `alembic upgrade head` (safe for a fresh local database; existing tables are preserved by the baseline migration).
+8. Use the one-time bootstrap endpoint described below, then log in normally.
+9. Run tests with `pytest`.
 
 ## Owner setup
 Send `POST /api/v1/auth/bootstrap` once with JSON `{"email":"owner@example.com","password":"at-least-12-characters"}` and header `X-Bootstrap-Secret: <your local secret>`. The first owner is fixed to internal ID 1. Subsequent bootstrap attempts are rejected. Bootstrap also creates a session.
@@ -23,7 +24,7 @@ Login: `POST /api/v1/auth/login` with email and password. The API sets an HttpOn
 - Only SHA-256 digests of random session tokens are stored. Sessions expire and can be revoked.
 - Session cookies are HttpOnly, SameSite=Lax, and Secure automatically in production. All owner-authenticated state-changing requests require the CSRF cookie value echoed in the X-CSRF-Token header.
 - Bootstrap requires a secret supplied outside Git and can succeed only once.
-- SQLite is for local development. Configure managed PostgreSQL and versioned migrations before production.
+- SQLite is for local development. Alembic version `0001_initial_schema` defines the baseline schema. Run `alembic upgrade head` for deployments; production startup deliberately does not call `create_all()`. Review and add a new Alembic revision for every future model/schema change. Configure managed PostgreSQL before production.
 - Owner login has a database-backed lockout after five failed attempts per hashed email/client-IP key for 15 minutes; add edge-level rate limiting, email-based recovery/verification, security headers, origin/CSRF policy review, and independent security review before public exposure.
 - Permission checks are default-deny and require exact actor/action/resource grants. Sensitive actions additionally require a short-lived, single-use owner approval.
 - Owner-only endpoints manage grants and approvals. The internal `app.agent_gateway.execute_local_action(...)` function checks authorization before calling a local-only handler.
