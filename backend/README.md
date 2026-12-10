@@ -64,7 +64,8 @@ Only credential hashes are stored. The internal `authenticate_agent_credential` 
 - Run one task: `python -m app.worker --once`; run a polling worker: `python -m app.worker`.
 - Configure AIHQ_AGENT_CREDENTIAL for one provisioned role and AIHQ_EXPECTED_AGENT_ID to guard against credential mix-ups.
 - The worker refuses to start unless AI_PROVIDER_ENABLED=true and AI_API_BASE_URL, AI_API_KEY, and AI_MODEL are all set. Keep it disabled until the owner explicitly approves provider usage and any associated charges.
-- The worker sends only text prompts to an OpenAI-compatible chat-completions endpoint. It has no tools and cannot perform external actions. Task content is treated as untrusted input.
+- The worker sends only text prompts to an OpenAI-compatible chat-completions endpoint. It receives canonical agent name, role, responsibilities and reporting-manager metadata to scope its prompt. It has no tools and cannot perform external actions. Task content is treated as untrusted input.
+- Remote AIHQ and provider endpoints must use HTTPS; plaintext HTTP is accepted only for localhost development. URLs containing embedded credentials, query strings or fragments are rejected before a credential is sent.
 - This is an opt-in worker process, not an always-on hosted service. The owner must arrange hosting, secrets management, budgets, monitoring, and scaling before use.
 
 
