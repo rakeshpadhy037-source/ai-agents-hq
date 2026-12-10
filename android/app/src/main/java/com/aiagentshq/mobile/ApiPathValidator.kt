@@ -24,3 +24,16 @@ internal fun validateApiRequestPath(path: String) {
         "Invalid API request path."
     }
 }
+
+/**
+ * Encodes one dynamic URL path segment without allowing callers to inject
+ * additional path segments or query/fragment delimiters.
+ */
+internal fun encodeApiPathSegment(value: String): String {
+    require(value.isNotBlank() && value != "." && value != ".." &&
+        '/' !in value && '\\\\' !in value) {
+        "Invalid API path identifier."
+    }
+    return java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
+        .replace("+", "%20")
+}
