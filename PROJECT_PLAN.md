@@ -71,7 +71,7 @@ Total: 108 AI Agent roles.
 - A full workflow scheduler, event bus, durable distributed worker coordination, autonomous Commander reasoning and always-on workers remain outstanding.
 
 ### Phase 6 — Testing and Security (ongoing)
-- Backend CI run #111 passed after fixing the Commander workflow prefix check. The complete backend test suite (54 passed) and fresh-database Alembic migration/model-parity checks both passed. CI #110 exposed the newline-prefix mismatch; the regression test now covers nested Commander → Chief of Staff → Department Manager delegation and consolidated outputs.
+- Backend CI run #112 passed. The complete backend test suite (55 passed) and fresh-database Alembic migration/model-parity checks both passed. CI #110 exposed a newline-prefix mismatch, fixed before #111. Regression tests cover nested Commander → Chief of Staff → Department Manager delegation, consolidated outputs, failed-child escalation, and owner-only plan lookup.
 - Alembic baseline revision `0001_initial_schema` now versions all current tables and indexes. Production startup no longer calls `create_all()`; deployments must explicitly run `alembic upgrade head`.
 - Security controls are tested, but independent security review, edge-level rate limiting, recovery/verification, secrets management, backup/restore drills and production monitoring remain required.
 
