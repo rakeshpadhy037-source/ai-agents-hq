@@ -34,11 +34,20 @@ class BoundedResponseReaderTest {
     }
 
     @Test
-    fun rejectsResponseLargerThanConfiguredLimit() {
-        val input = ByteArrayInputStream("12345".toByteArray(Charsets.UTF_8))
+    fun rejectsResponseLargerThanConfiguredLimitAndClosesStream() {
+        val input = object : ByteArrayInputStream("12345".toByteArray(Charsets.UTF_8)) {
+            var closed = false
+
+            override fun close() {
+                closed = true
+                super.close()
+            }
+        }
+
         assertThrows(IllegalStateException::class.java) {
             readBoundedUtf8(input, 4)
         }
+        assertTrue(input.closed)
     }
 
     @Test
