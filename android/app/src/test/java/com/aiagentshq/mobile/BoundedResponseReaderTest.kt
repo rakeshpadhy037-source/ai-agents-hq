@@ -3,6 +3,7 @@ package com.aiagentshq.mobile
 import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoundedResponseReaderTest {
@@ -10,6 +11,21 @@ class BoundedResponseReaderTest {
     fun readsUtf8ResponseWithinLimit() {
         val input = ByteArrayInputStream("hello 🌍".toByteArray(Charsets.UTF_8))
         assertEquals("hello 🌍", readBoundedUtf8(input, 32))
+    }
+
+    @Test
+    fun acceptsResponseExactlyAtConfiguredLimitAndClosesStream() {
+        val input = object : ByteArrayInputStream("1234".toByteArray(Charsets.UTF_8)) {
+            var closed = false
+
+            override fun close() {
+                closed = true
+                super.close()
+            }
+        }
+
+        assertEquals("1234", readBoundedUtf8(input, 4))
+        assertTrue(input.closed)
     }
 
     @Test
