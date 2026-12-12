@@ -1,6 +1,7 @@
 package com.aiagentshq.mobile
 
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -46,6 +47,27 @@ class BoundedResponseReaderTest {
 
         assertThrows(IllegalStateException::class.java) {
             readBoundedUtf8(input, 4)
+        }
+        assertTrue(input.closed)
+    }
+
+    @Test
+    fun closesStreamWhenReadingFails() {
+        val input = object : ByteArrayInputStream(byteArrayOf(1)) {
+            var closed = false
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                throw IOException("simulated network read failure")
+            }
+
+            override fun close() {
+                closed = true
+                super.close()
+            }
+        }
+
+        assertThrows(IOException::class.java) {
+            readBoundedUtf8(input, 8)
         }
         assertTrue(input.closed)
     }
