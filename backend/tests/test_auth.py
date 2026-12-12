@@ -92,6 +92,27 @@ def test_invalid_login_does_not_authenticate(client):
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
+
+
+def test_owner_login_normalizes_email_case(client):
+    payload = {"email": "owner@example.com", "password": "a-very-long-test-password"}
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json=payload,
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+
+    login = client.post("/api/v1/auth/login", json={
+        "email": "OWNER@EXAMPLE.COM",
+        "password": payload["password"],
+    })
+
+    assert login.status_code == 200
+    assert client.get("/api/v1/auth/me").json() == {
+        "email": "owner@example.com",
+        "role": "owner",
+    }
+
 def test_owner_console_is_served_from_same_origin(client):
     response = client.get("/")
     assert response.status_code == 200
