@@ -255,4 +255,4 @@ def test_login_throttle_is_shared_across_email_case_variants(client):
     })
     assert blocked.status_code == 429
     assert blocked.headers.get("retry-after") == "900"
-\n
+
