@@ -238,3 +238,21 @@ def test_auth_responses_are_not_cacheable(client):
     assert owner.status_code == 200
     assert owner.headers["cache-control"] == "no-store"
 
+def test_login_throttle_is_shared_across_email_case_variants(client):
+    for email in (
+        "UNKNOWN@example.com",
+        "unknown@EXAMPLE.COM",
+        "Unknown@Example.com",
+        "uNkNoWn@example.com",
+    ):
+        response = client.post("/api/v1/auth/login", json={
+            "email": email, "password": "incorrect-password"
+        })
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/login", json={
+        "email": "UNKNOWN@EXAMPLE.COM", "password": "incorrect-password"
+    })
+    assert blocked.status_code == 429
+    assert blocked.headers.get("retry-after") == "900"
+\n
