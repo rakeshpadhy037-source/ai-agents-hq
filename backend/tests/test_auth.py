@@ -134,6 +134,11 @@ def test_owner_permission_and_approval_lists_are_protected(client):
         "action": "summarize", "resource": "document:123",
     })
     assert grant.status_code == 201
+    duplicate_grant = client.post("/api/v1/permissions/grants", json={
+        "actor_type": "agent", "actor_id": "COS-001",
+        "action": "summarize", "resource": "document:123",
+    })
+    assert duplicate_grant.status_code == 409
     approval = client.post("/api/v1/permissions/approvals", json={
         "actor_type": "agent", "actor_id": "COS-001",
         "action": "publish", "resource": "post:123", "expires_in_minutes": 5,
