@@ -243,6 +243,34 @@ def test_auth_responses_are_not_cacheable(client):
     assert owner.status_code == 200
     assert owner.headers["cache-control"] == "no-store"
 
+
+def test_revoked_permission_grant_cannot_be_revoked_twice_and_can_be_reissued(client):
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    client.headers.update({"X-CSRF-Token": client.cookies["aihq_csrf"]})
+    payload = {
+        "actor_type": "agent", "actor_id": "COS-001",
+        "action": "summarize", "resource": "document:reissue-test",
+    }
+
+    first = client.post("/api/v1/permissions/grants", json=payload)
+    assert first.status_code == 201
+    grant_id = first.json()["grant_id"]
+
+    revoked = client.delete(f"/api/v1/permissions/grants/{grant_id}")
+    assert revoked.status_code == 200
+    assert revoked.json()["status"] == "revoked"
+
+    repeated_revoke = client.delete(f"/api/v1/permissions/grants/{grant_id}")
+    assert repeated_revoke.status_code == 404
+
+    reissued = client.post("/api/v1/permissions/grants", json=payload)
+    assert reissued.status_code == 201
+    assert reissued.json()["grant_id"] != grant_id
+
 def test_login_throttle_is_shared_across_email_case_variants(client):
     for email in (
         "UNKNOWN@example.com",
