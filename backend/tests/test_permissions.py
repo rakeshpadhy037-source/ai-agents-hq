@@ -114,3 +114,18 @@ def test_revoked_grant_cannot_authorize_action(db):
     with pytest.raises(AuthorizationDenied, match="No explicit permission"):
         authorize_action(db, actor_type="agent", actor_id="agent-007",
                          action="read_data", resource="records:own")
+
+
+def test_approval_cannot_be_used_for_a_different_action(db):
+    add_grant(db, action="external_send", resource="email:customer-2")
+    db.add(OwnerApproval(
+        id="approval-wrong-action", actor_type="agent", actor_id="agent-007",
+        action="delete", resource="email:customer-2", approved_by_owner_id=1,
+        expires_at=datetime.utcnow() + timedelta(minutes=5),
+    ))
+    db.commit()
+
+    with pytest.raises(AuthorizationDenied, match="valid, unused, matching owner approval"):
+        authorize_action(db, actor_type="agent", actor_id="agent-007",
+                         action="external_send", resource="email:customer-2",
+                         approval_id="approval-wrong-action")
