@@ -105,3 +105,12 @@ def test_expired_approval_is_rejected(db):
         authorize_action(db, actor_type="agent", actor_id="agent-007",
                          action="deploy", resource="environment:staging",
                          approval_id="approval-expired")
+
+def test_revoked_grant_cannot_authorize_action(db):
+    grant = add_grant(db)
+    grant.revoked_at = datetime.utcnow()
+    db.commit()
+
+    with pytest.raises(AuthorizationDenied, match="No explicit permission"):
+        authorize_action(db, actor_type="agent", actor_id="agent-007",
+                         action="read_data", resource="records:own")
