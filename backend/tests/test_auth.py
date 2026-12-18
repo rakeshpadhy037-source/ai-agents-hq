@@ -271,6 +271,26 @@ def test_revoked_permission_grant_cannot_be_revoked_twice_and_can_be_reissued(cl
     assert reissued.status_code == 201
     assert reissued.json()["grant_id"] != grant_id
 
+@pytest.mark.parametrize("expires_in_minutes", [0, 31])
+def test_owner_approval_rejects_expiry_outside_allowed_range(client, expires_in_minutes):
+    client.post(
+        "/api/v1/auth/bootstrap",
+        json={"email": "owner@example.com", "password": "a-very-long-test-password"},
+        headers={"X-Bootstrap-Secret": "test-only-bootstrap-secret"},
+    )
+    client.headers.update({"X-CSRF-Token": client.cookies["aihq_csrf"]})
+
+    response = client.post("/api/v1/permissions/approvals", json={
+        "actor_type": "agent",
+        "actor_id": "COS-001",
+        "action": "publish",
+        "resource": "post:expiry-boundary",
+        "expires_in_minutes": expires_in_minutes,
+    })
+
+    assert response.status_code == 422
+    assert client.get("/api/v1/permissions/approvals").json()["total"] == 0
+
 def test_login_throttle_is_shared_across_email_case_variants(client):
     for email in (
         "UNKNOWN@example.com",
